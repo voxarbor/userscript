@@ -250,7 +250,7 @@ test('a phrase is started at its time, once, through its own gain and the voice 
 
   await p.frame(0.5);
   assert.equal(p.sounds().length, 0);
-  await p.frame(0.875); // within 150 ms of its start: scheduled for the exact moment
+  await p.frame(0.875); // within 300 ms of its start: scheduled for the exact moment
   assert.equal(p.sounds().length, 1);
   const first = p.sounds()[0]!;
   assert.deepEqual([first.started, first.buffer, first.playbackRate.value], [{ when: 100.125, offset: 0 }, { duration: 2 }, 1]);

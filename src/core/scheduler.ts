@@ -1,7 +1,7 @@
 // VoxArbor UA scheduler: pure functions (no DOM) of playback timing. Times are media seconds.
 import type { Phrase } from './types';
 
-const TOLERANCE = 0.15; // start window around a phrase's start
+const TOLERANCE = 0.3; // a phrase is scheduled this long before its start: more than a hidden tab's 250 ms between ticks
 const LATE = 0.6; // this far into a phrase it still starts however little of it is left
 const MIN_REST = 0.7; // further in, a phrase is joined only while this much of it is left to hear
 const MAX_SHIFT = 1; // the longest a phrase waits for the one before it
@@ -17,8 +17,9 @@ const QUIET_AHEAD = 15; // s: a server away while this much audio is here ahead 
 const QUIET_MAX_MS = 180_000; // ... for this long at most
 const QUIET_RETRY_MS = [2000, 4000, 8000]; // then every RETRY_MS (poller.ts)
 
-/** Phrases to start now, of segments sorted by start and not handled yet (done). A phrase starts from 150 ms
- *  before its start; up to 600 ms into it, it starts however little is left (a frame, or audio, a little late);
+/** Phrases to start now, of segments sorted by start and not handled yet (done). A phrase is scheduled from
+ *  300 ms before its start (for that exact moment, on the audio clock); up to 600 ms into it, it starts however
+ *  little is left (a frame, or audio, a little late);
  *  further in, it is joined where the video is while MIN_REST of it is left to hear: the switching on, a seek and a
  *  change of voices all land in the middle of a phrase, and its audio often comes after its start (owner: the first
  *  seconds of a ready video were silent). What is left ends with its audio or where the next phrase starts.

@@ -13,7 +13,8 @@ test('due: nothing while paused', () => {
   assert.deepEqual(due(segs, 5, false), []);
 });
 
-test('due: starts phrase within +-150 ms', () => {
+test('full audit u3 · due: a phrase is scheduled from 300 ms before its start, so a hidden tab (a tick every 250 ms, no frames) starts it whole', () => {
+  assert.deepEqual(ids(due(segs, 4.71, true)), [1]);
   assert.deepEqual(ids(due(segs, 4.86, true)), [1]);
   assert.deepEqual(ids(due(segs, 5, true)), [1]);
   assert.deepEqual(ids(due(segs, 5.14, true)), [1]);
@@ -29,7 +30,7 @@ test('due: a phrase whose audio came a little late still starts, up to 600 ms in
 });
 
 test('due: too early phrases are not started, and neither is one that is over', () => {
-  assert.deepEqual(due(segs, 4.8, true), []);
+  assert.deepEqual(due(segs, 4.69, true), []);
   assert.deepEqual(due(segs, 8, true), []);
   assert.deepEqual(due(segs, 9, true), []);
 });
