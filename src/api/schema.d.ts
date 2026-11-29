@@ -353,9 +353,9 @@ export interface components {
             subs_lang?: string | null;
             /**
              * Subs Missing
-             * @description Why the page has no captions (subs is null): no player of the video on the page, the video has no caption tracks, the player made no caption request (its token) and the track's own address gave nothing, or the tracks asked for came back empty. Logged; the run does not wait for captions any more.
+             * @description Why the page has no captions (subs is null): no player of the video on the page, the video has no caption tracks, the player made no caption request (its token) and the track's own address gave nothing, the tracks asked for came back empty, or they are larger than the server takes. Logged; the run does not wait for captions any more.
              */
-            subs_missing?: ("no_player" | "no_tracks" | "no_url" | "fetch_failed") | null;
+            subs_missing?: ("no_player" | "no_tracks" | "no_url" | "fetch_failed" | "too_large") | null;
             /** Title */
             title?: string | null;
             /** Tracks */

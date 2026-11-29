@@ -88,17 +88,11 @@ export function pageVideoId(loc: Pick<Location, 'search' | 'pathname'>): string 
   return new URLSearchParams(loc.search).get('v') || (loc.pathname.match(/^\/(?:shorts|live)\/([\w-]{11})/) || [])[1] || null;
 }
 
-/** Why a page has no captions for the server (PageIn.subs_missing, docs/contract-proposal.md): no player of the
- *  page's video, the video has no caption tracks, the player made no caption request to reuse and the track's own
- *  address gave nothing, or the player's request was there but the tracks asked over it came back empty. */
-export type SubsMissing = 'no_player' | 'no_tracks' | 'no_url' | 'fetch_failed';
-/** The page as it is sent: PageIn and, while the server does not list it, why it has no captions. */
-export type PageSent = PageData & { subs_missing?: SubsMissing };
-/** What was collected; via: where the captions came from (the journal). */
+/** What was collected: the page as it is sent, with its captions or why it has none (PageIn.subs_missing); via:
+ *  where the captions came from (the journal). */
 export interface Collected {
-  page: PageSent;
+  page: PageData;
   via?: 'player' | 'base_url' | 'button';
-  captionsTooLarge?: boolean;
 }
 
 /** The player of the page's video with what it tells, read through the page's own object (Firefox: behind the
@@ -267,7 +261,7 @@ export async function collectPage(): Promise<Collected> {
   const vd = pr.videoDetails;
   const cr = pr.captions.playerCaptionsTracklistRenderer;
   const lang = originalLang(pr.streamingData.adaptiveFormats, cr.audioTracks);
-  const page: PageSent = {
+  const page: PageData = {
     video_id: vd.videoId,
     title: (vd.title || '').slice(0, 500),
     duration: Number(vd.lengthSeconds) || null,
@@ -296,7 +290,7 @@ export async function collectPage(): Promise<Collected> {
     const main = await mainTrack(url, wanted, own);
     if (!main) continue;
     const room = CAPTIONS_MAX - weight(main.json3);
-    if (room < 0) return { page: { ...page, subs_missing: 'fetch_failed' }, captionsTooLarge: true };
+    if (room < 0) return { page: { ...page, subs_missing: 'too_large' } };
     // besides the main track: the speech's own tracks, English and Ukrainian (extraTracks), as far as the server's
     // limit goes
     const tracks = room ? await moreTracks(url, extraTracks(cr.captionTracks, { lang: main.lang, subs: main.subs }), json3At, room) : [];

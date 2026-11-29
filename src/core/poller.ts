@@ -257,10 +257,10 @@ export class Poller {
     s.pageSent = true;
     const began = Date.now();
     try {
-      const { page, via, captionsTooLarge } = await this.host.site.collectPage();
+      const { page, via } = await this.host.site.collectPage();
       const took = `${Date.now() - began} ms`;
       this.host.note(page.subs ? `page: ${page.subs} captions (${page.subs_lang}) via ${via}, ${(page.tracks || []).length} more tracks, ${took}`
-        : `page: no captions (${captionsTooLarge ? 'основна доріжка перевищує 5 МіБ' : page.subs_missing}), ${took}`);
+        : `page: no captions (${page.subs_missing}), ${took}`);
       if (!s.stopped) await this.host.api.video({ url: s.url, page_support: true, page });
     } catch (e) {
       this.host.note(`page: not sent (${(e as Error).message})`);

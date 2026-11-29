@@ -196,11 +196,10 @@ test('№49 · сторінка надсилає основну доріжку �
 });
 
 test('№49 · завелика основна доріжка пропускається, а метадані й причина зберігаються', async () => {
-  const { page, captionsTooLarge } = await collectCaptions('я'.repeat(900_000));
-  assert.deepEqual([page.title, page.subs, page.subs_missing], ['Відео', null, 'fetch_failed']);
+  const { page } = await collectCaptions('я'.repeat(900_000));
+  assert.deepEqual([page.title, page.subs, page.subs_missing], ['Відео', null, 'too_large']); // the server is told why
   assert.equal(page.json3, undefined);
   assert.equal(page.caption_tracks?.length, 5);
-  assert.equal(captionsTooLarge, true);
 });
 
 test('№49 · за спільним лімітом після завеликої додаткової доріжки вміщуються менші', async () => {

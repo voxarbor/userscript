@@ -410,7 +410,8 @@
          "no_player",
          "no_tracks",
          "no_url",
-         "fetch_failed"
+         "fetch_failed",
+         "too_large"
         ],
         "type": "string"
        },
@@ -418,7 +419,7 @@
         "type": "null"
        }
       ],
-      "description": "Why the page has no captions (subs is null): no player of the video on the page, the video has no caption tracks, the player made no caption request (its token) and the track's own address gave nothing, or the tracks asked for came back empty. Logged; the run does not wait for captions any more.",
+      "description": "Why the page has no captions (subs is null): no player of the video on the page, the video has no caption tracks, the player made no caption request (its token) and the track's own address gave nothing, the tracks asked for came back empty, or they are larger than the server takes. Logged; the run does not wait for captions any more.",
       "title": "Subs Missing"
      },
      "title": {
