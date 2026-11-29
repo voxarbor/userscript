@@ -46,10 +46,12 @@ export async function signIn(host: SignInHost, name: string, shown: (code: strin
     } catch (e) {
       const error = why(e);
       const said = e instanceof ApiError ? e.said : null; // the server's own words, when it gives them
-      if (error === 'slow_down') gap += SLOWER_S;
+      const status = e instanceof ApiError ? e.status : null;
+      if (error === 'slow_down' || status === 429) gap += SLOWER_S;
       else if (error === 'access_denied') throw new Error(said || 'На сайті відмовлено');
       else if (error === 'expired_token') throw new Error(said || EXPIRED);
-      else if (error !== 'authorization_pending' && !(e instanceof ApiError && e.status === 0)) {
+      // no answer, a restart (5xx) or «come later» (408): the code is still good, the polling goes on
+      else if (error !== 'authorization_pending' && status !== 0 && status !== 408 && !(status !== null && status >= 500)) {
         throw new Error(said || 'Не вдалося: ' + (e as Error).message);
       }
     }

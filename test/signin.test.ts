@@ -64,11 +64,17 @@ test('a lost answer is polled again; a refusal, an expired code and a refused re
   };
   assert.equal(await failed([wait('access_denied')]), 'На сайті відмовлено');
   assert.equal(await failed([wait('expired_token')]), 'Код застарів: натисніть «Увійти» ще раз');
-  assert.equal(await failed([new ApiError(429, 'HTTP 429')]), 'Не вдалося: HTTP 429');
+  assert.equal(await failed([new ApiError(403, 'HTTP 403')]), 'Не вдалося: HTTP 403');
   // the server's own words (message, proposed) when it gives them
   assert.equal(await failed([new ApiError(400, 'HTTP 400', '{"error":"access_denied","message":"Вхід скасовано на сайті"}')]), 'Вхід скасовано на сайті');
   // the code's time runs out while nobody answers: 20 s, polls every 5 s
   assert.equal(await failed(Array(4).fill(wait('authorization_pending'))), 'Код застарів: натисніть «Увійти» ще раз');
+});
+
+test('full audit u6 · a server that restarts or asks to wait while the person confirms the code is polled on', async () => {
+  const { h, waited } = host([new ApiError(502, 'HTTP 502'), new ApiError(408, 'HTTP 408'), new ApiError(429, 'HTTP 429'), 'vxa_tok'], 0, 600);
+  assert.equal((await signIn(h, 'x', () => {})).token, 'vxa_tok');
+  assert.deepEqual(waited, [5000, 5000, 5000, 10000]); // a 429 also slows the polls down
 });
 
 test('the code\'s time is the clock\'s: polls that hang without a network do not stretch it', async () => {
