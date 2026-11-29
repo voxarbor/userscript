@@ -22,7 +22,7 @@ const BUDGET_MS = 3000; // the longest the switching on waits to learn what is r
 
 /** The offer for the video at url. Nothing to ask when the viewer answered for this video before (kept: the voice
  *  taken then, '' for their own), when they want the speakers told apart (a ready voice is one voice for all),
- *  when their own voice is ready too, or when the server cannot be asked or is slow to say (BUDGET_MS): the
+ *  when they chose no voice of their own, when their own voice is ready too, or when the server cannot be asked or is slow to say (BUDGET_MS): the
  *  voice-over does not wait for this. */
 export function readyOffer(
   api: Pick<ServerApi, 'voiced' | 'voices'>,
@@ -40,7 +40,8 @@ async function asked(
   S: Pick<Settings, 'voice' | 'mode'>,
   kept: string | undefined,
 ): Promise<ReadyOffer> {
-  if (kept !== undefined || S.mode === 'two' || S.mode === 'each') return NOTHING;
+  // no voice of their own: nothing to voice it anew in, the server gives the video as it has it
+  if (kept !== undefined || !S.voice || S.mode === 'two' || S.mode === 'each') return NOTHING;
   try {
     const ready = readyVoices((await api.voiced(url)).voices, S.voice);
     if (!ready.length) return NOTHING;

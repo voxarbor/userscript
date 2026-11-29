@@ -3,8 +3,8 @@ import { test } from 'vitest';
 
 import { DEFAULTS, SERVER, loadSettings } from '../src/settings/store';
 
-test('defaults: voice 53, original at 10%, full voice volume, wait for voice', () => {
-  assert.equal(DEFAULTS.voice, 'Speaker_53');
+test('defaults: no voice (the server\'s default one), original at 10%, full voice volume, wait for voice', () => {
+  assert.equal(DEFAULTS.voice, ''); // audit 8: none built in, the server voices in its default one
   assert.equal(DEFAULTS.origVolume, 0.1);
   assert.equal(DEFAULTS.voiceVolume, 1);
   assert.equal(DEFAULTS.waitForVoice, true);
@@ -13,7 +13,8 @@ test('defaults: voice 53, original at 10%, full voice volume, wait for voice', (
 
 test('loadSettings: saved settings over the defaults', () => {
   assert.deepEqual([loadSettings({ voice: 'Speaker_30', token: 't' }).voice, loadSettings({ token: 't' }).token], ['Speaker_30', 't']);
-  assert.equal(loadSettings({}).voice, 'Speaker_53');
+  assert.equal(loadSettings({}).voice, '');
+  assert.equal(loadSettings({ voice: 'Speaker_53' }).voice, 'Speaker_53'); // who has the old built-in one stored keeps it
 });
 
 test('defaults: original stays ducked for the whole session', () => {

@@ -30,7 +30,7 @@ async function page() {
   installAudio();
   doc.found.video = Object.assign(doc.createElement('video'), { paused: false, currentTime: 0, volume: 1 });
   doc.body.append(doc.found.video);
-  const values = new Map([['settings', JSON.stringify({ token: 'old', account: 'А' })]]);
+  const values = new Map([['settings', JSON.stringify({ token: 'old', account: 'А', voice: 'Speaker_53' })]]);
   const sent: HttpRequest[] = [];
   let duringRead: (() => void) | undefined;
   vi.stubGlobal('location', new URL('https://www.youtube.com/watch?v=abcdefghijk'));

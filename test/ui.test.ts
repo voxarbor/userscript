@@ -52,6 +52,7 @@ function host(over: Partial<UiHost> = {}) {
     },
     site: { getVideo: () => null, getPlayer: () => null, panelAtTop: () => false },
     videoKey: () => null,
+    videoVoice: () => null,
     audio: () => {
       throw new Error('no sound here');
     },
@@ -175,6 +176,28 @@ test('the voice row names the voice (by its label once the voices are known) and
   assert.deepEqual([row.children[0]!, row.children[2]!].map((c) => /flex:none/.test(c.style.cssText!)), [true, true]);
   assert.equal(row.fire('click').stopped, true); // the player must not take the click
   assert.equal(opened, 1);
+});
+
+test('audit 8 · with no voice chosen the voice row names the voice the server voices the video in, else «типовий голос сервера»', async () => {
+  installDom();
+  const row = (h: UiHost) => fake(videoControls(h, async () => VOICES, () => {})[2]);
+  const none = row(host().h);
+  await settle();
+  assert.deepEqual([none.textContent, none.title], ['Голостиповий голос сервера›', 'типовий голос сервера']);
+  const inUse = row(host({ videoVoice: () => 'anna' }).h);
+  await settle();
+  assert.equal(inUse.textContent, 'ГолосАнна›');
+});
+
+test('audit 8 · with no voice chosen the voices tab marks the one the server voices the video in; a click makes it the viewer\'s', async () => {
+  const { ui, layers, tabs, told, settings } = page({ videoKey: () => 'k1', videoVoice: () => 'anna' });
+  ui.openSettings();
+  tabs()[1]!.fire('click');
+  await settle();
+  const name = (label: string) => layers()[0]!.children[1]!.all('button').find((b) => b.textContent === label)!;
+  assert.deepEqual(['Борис', 'Анна'].map((label) => name(label).ariaPressed), ['false', 'true']);
+  name('Анна').fire('click');
+  assert.deepEqual([settings.voice, told], ['anna', ['voices changed']]);
 });
 
 test('the switch shows the state, toggles on a click and opens the settings on a right click or a long press', () => {

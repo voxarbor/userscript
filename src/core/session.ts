@@ -183,6 +183,12 @@ export class VoiceoverSession {
     return (this.run && this.run.key) || null;
   }
 
+  /** The voice the server voices the video in, for everybody; null while the voice-over is off or the server has
+   *  not said it yet. */
+  get voice(): string | null {
+    return this.run?.videoVoice ?? null;
+  }
+
   /** The page is no longer on the video being voiced: another address, or the video element left the page. */
   get lostVideo(): boolean {
     const s = this.run;

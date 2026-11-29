@@ -15,7 +15,7 @@ afterEach(() => {
 
 const VIDEO_A = 'https://www.youtube.com/watch?v=aaaaaaaaaaa';
 const VIDEO_B = 'https://www.youtube.com/watch?v=bbbbbbbbbbb';
-const OPEN_A = `POST {"url":"${VIDEO_A}","voice":"Speaker_53","page_support":true,"switch":false,"from":0}`;
+const OPEN_A = `POST {"url":"${VIDEO_A}","page_support":true,"switch":false,"from":0}`;
 
 /** A video element as far as the session uses it. As in a browser, play() and pause() act at once and their
  *  events come after the code that called them. */
@@ -476,6 +476,18 @@ test('another voice or speakers\' mode goes to the server in a new POST and the 
   assert.deepEqual(p.asked, ['GET k1 from 0', ...audioOf(0)]);
 });
 
+test('audit 8 · with no voice chosen none is sent: the server voices in its own, and nothing is offered «in mine»', async () => {
+  const p = page();
+  p.server.voice = 'olena'; // what the server says the video is voiced in
+  p.session.start();
+  await p.pass(0);
+  assert.equal(p.asked[0], `POST {"url":"${VIDEO_A}","page_support":true,"switch":false,"from":0}`);
+  assert.equal(p.session.voice, 'olena'); // for the settings to show
+  assert.deepEqual(p.told.filter((t) => t.startsWith('toast')), []);
+  p.session.stop();
+  assert.equal(p.session.voice, null);
+});
+
 test('audit 8 · a lead voice not chosen is left out of the POST (the server\'s default acts); one taken back during the run is cleared', async () => {
   const p = page();
   p.session.start();
@@ -903,11 +915,12 @@ test('page data the server asks for is collected and posted once per switching o
 });
 
 test('a video voiced in another voice is heard as it is, and the person is offered to voice it in theirs', async () => {
-  const p = page();
+  const p = page({ voice: 'taras' });
+  const open = `POST {"url":"${VIDEO_A}","voice":"taras","page_support":true,"switch":false,"from":0}`;
   p.server.voice = 'olena'; // somebody voiced it so, for everybody
   p.session.start();
   await p.pass(0);
-  assert.equal(p.asked[0], OPEN_A); // opening it switches nothing
+  assert.equal(p.asked[0], open); // opening it switches nothing
   assert.equal(p.server.voice, 'olena');
   assert.deepEqual(p.told.filter((t) => t.startsWith('toast')), ['toast: відео озвучено голосом «name of olena»']);
   await p.pass(5000); // once a run, not at every poll
@@ -915,8 +928,8 @@ test('a video voiced in another voice is heard as it is, and the person is offer
   p.asked.length = 0;
   p.offers[0]!.run(); // «Озвучити моїм голосом»
   await p.pass(0);
-  assert.equal(p.asked[0], OPEN_A.replace('"switch":false', '"switch":true'));
-  assert.equal(p.server.voice, 'Speaker_53');
+  assert.equal(p.asked[0], open.replace('"switch":false', '"switch":true'));
+  assert.equal(p.server.voice, 'taras');
 });
 
 // ---------- the start of a ready video (0.10): phrases with the opening, joined in their middle, a short wait ----------
@@ -1198,8 +1211,8 @@ test('the journal tells the steps of a switching on', async () => {
   await p.pass(250);
   await p.deliver();
   assert.deepEqual(p.notes, [
-    `on: ${VIDEO_A} at 12.00, playing, voices Speaker_53|||`,
-    'opened: ready, voice Speaker_53',
+    `on: ${VIDEO_A} at 12.00, playing, voices |||`,
+    'opened: ready, voice —',
     'phrases from 12.00: ready, 1 known, 1 voiced, voiced until 0; at the video\'s place: phrase 0 [10.00–16.00]',
     'prep: the video waits for the audio of phrase 0 (it starts at 10.00, the video is at 12.00)',
     'video: pause at 12.00',

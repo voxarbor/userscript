@@ -45,9 +45,11 @@ export function videoControls(host: UiHost, voices: () => Promise<Voice[]>, open
   };
   // The voice is chosen on the «Голоси» tab (cards with samples); here only its name, which opens that tab.
   const voice = voiceRow(openVoices);
-  voice.name(settings.voice);
+  // none chosen: the voice the server voices the video in, once it has said it
+  const shown = settings.voice || host.videoVoice();
+  voice.name(shown || 'типовий голос сервера');
   voices().then((list) => {
-    const v = list.find((x) => x.id === settings.voice);
+    const v = list.find((x) => x.id === shown);
     if (v) voice.name(v.label);
   }, () => {});
   const toggle = (key: 'duckAlways' | 'waitForVoice', label: string): HTMLElement => {

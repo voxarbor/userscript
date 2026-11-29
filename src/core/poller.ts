@@ -61,7 +61,7 @@ export class Poller {
   private open(url: string, video: HTMLVideoElement, voices: Voices, change: boolean, held: boolean, told: string): { from: number; answer: Promise<VideoOut> } {
     const from = place(video);
     const [hadMale, hadFemale] = told.split('|').slice(-2); // the lead voices of the POST before (voiceMode)
-    const body: VideoIn = { url, voice: voices.voice, ...(voices.mode ? { mode: voices.mode } : {}),
+    const body: VideoIn = { url, ...(voices.voice ? { voice: voices.voice } : {}), ...(voices.mode ? { mode: voices.mode } : {}),
       ...lead('lead_male', voices.leadMale, hadMale), ...lead('lead_female', voices.leadFemale, hadFemale), page_support: true, switch: change, from,
       ...(video.paused && !held ? { paused: true } : {}) };
     return { from, answer: this.host.api.video(body) };

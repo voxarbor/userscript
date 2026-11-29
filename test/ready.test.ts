@@ -52,6 +52,12 @@ test('the server is not asked at all after an answer for this video or when the 
   assert.deepEqual(api.asked, []);
 });
 
+test('audit 8 · a viewer with no voice of their own is asked nothing: the video is heard as the server has it', async () => {
+  const api = server({ anna: 1 });
+  assert.deepEqual(await readyOffer(api, 'u', { voice: '', mode: '' }, undefined), { ready: [], own: '' });
+  assert.deepEqual(api.asked, []);
+});
+
 test('a server that cannot be asked offers nothing: the voice-over starts as it would', async () => {
   assert.deepEqual(await readyOffer(server(new Error('HTTP 404')), 'u', { voice: 'taras', mode: '' }, undefined), { ready: [], own: '' });
 });

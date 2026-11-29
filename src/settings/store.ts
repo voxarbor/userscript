@@ -15,6 +15,7 @@ export interface Settings {
   token: string;
   /** Whose account and which device the token is, as shown: «ann · Firefox · Windows». */
   account: string;
+  /** The voice the viewer chose; '' = none: the server voices in its own (the video's, else its default one). */
   voice: string;
   /** How loud the original stays under the voice-over (1 = untouched). */
   origVolume: number;
@@ -36,7 +37,7 @@ export interface Settings {
 export const DEFAULTS: Settings = {
   token: '',
   account: '',
-  voice: 'Speaker_53', // holos "history"
+  voice: '',
   origVolume: 0.1, // -20 dB
   voiceVolume: 1,
   waitForVoice: true, // owner: pause rather than play the original unvoiced

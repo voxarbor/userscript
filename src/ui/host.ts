@@ -13,6 +13,8 @@ export interface UiHost {
   /** The server's key of the video being voiced; null while the voice-over is off or the server has not
    *  opened the video yet. */
   videoKey(): string | null;
+  /** The voice the server voices that video in (its default one when the viewer chose none); null: not known. */
+  videoVoice(): string | null;
   /** The page's one audio context, made when first asked for: samples play through it. */
   audio(): AudioContext;
   /** The main button was pressed: the voice-over goes on or off. */

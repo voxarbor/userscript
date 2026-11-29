@@ -184,10 +184,11 @@ export class SettingsWindow {
       }));
     const shown: [Voice, HTMLElement][] = []; // [voice, card] for restyling when the choice changes
     const look = (v: Voice, c: HTMLElement): void => {
-      const ring = v.id === settings.voice ? '0 0 0 2px #f1f1f1' : voicedMark(voiced, v.id) ? '0 0 0 1px #4e4' : 'none';
+      const current = v.id === (settings.voice || host.videoVoice()); // none chosen: the one the server voices the video in
+      const ring = current ? '0 0 0 2px #f1f1f1' : voicedMark(voiced, v.id) ? '0 0 0 1px #4e4' : 'none';
       c.style.boxShadow = ring.replace(/^0/, 'inset 0');
-      c.style.background = v.id === settings.voice ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.06)';
-      (c.firstChild as HTMLElement).ariaPressed = String(v.id === settings.voice);
+      c.style.background = current ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.06)';
+      (c.firstChild as HTMLElement).ariaPressed = String(current);
     };
     const cards = (items: Voice[]): HTMLElement => grid(220, items.map((v) => {
       const mark = voicedMark(voiced, v.id);
