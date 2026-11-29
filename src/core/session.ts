@@ -216,6 +216,7 @@ export class VoiceoverSession {
     const on = (ev: string, fn: () => void): void => video.addEventListener(ev, fn, { signal: s.ac.signal });
     on('play', () => {
       note('play');
+      if (!video.paused) s.held = s.startHold = false; // the viewer's own play (release() clears held before it plays): a pause after it is theirs
       ctx.resume();
       this.playback.loop(s);
       if (s.toldPaused) s.lastGet = 0; // a GET without paused right away: the priority is back before the first phrase

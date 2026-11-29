@@ -1279,3 +1279,20 @@ test('full audit u1 · during an ad the server is not told the ad\'s time, and t
   await p.pass(1000);
   assert.deepEqual(p.asked, ['GET k1 from 1201']);
 });
+
+test('full audit u2 · a video the viewer started and then paused themselves is not started by the script', async () => {
+  const p = page({ waitForVoice: false });
+  p.video.paused = true;
+  Object.assign(p.server, { status: 'translating', progress: 0.5 });
+  p.session.start(); // over a paused video: the script would start it once it is ready
+  await p.pass(0);
+  void p.video.play(); // the viewer does not wait
+  await p.pass(0);
+  p.video.pause(); // and pauses: this pause is theirs
+  await p.pass(0);
+  p.server.status = 'ready';
+  await p.pass(3000);
+  assert.equal(p.video.paused, true);
+  p.session.stop();
+  assert.equal(p.video.paused, true);
+});
