@@ -58,7 +58,7 @@ export class Run {
   error: string | null = null;
   /** Why nothing new is made for this person (they hear what is ready), in the server's words; null: it is. */
   refused: string | null = null;
-  /** The server's words for the state of the video (status_text, proposed); null: the percentage is shown. */
+  /** The server's words for the state of the video (status_text); null: the percentage is shown. */
   statusText: string | null = null;
   /** The server keeps the video's voice for this person (voice_kept): they are not offered to switch it. */
   keep = false;

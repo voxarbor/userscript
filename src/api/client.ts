@@ -1,6 +1,6 @@
 // The server's script API (/v1) as the userscript calls it: JSON in and out, audio as bytes. The shapes come from
 // the server's OpenAPI (schema.d.ts, generated): a change of the API there fails this module's type check.
-import { type Proposed, said } from '../core/said';
+import { said } from '../core/said';
 import type { HttpRequest } from '../platform/gm';
 import type { components } from './schema';
 
@@ -30,7 +30,7 @@ const SAMPLE_TIMEOUT_MS = 125000; // the server makes a sample it does not have 
 export const WINDOW_S = 150;
 
 /** A request the server refused (its HTTP status and answer) or that got no usable answer (status 0). said: the
- *  words for the person in its answer (`message`, proposed), as safe text; null when it gave none. */
+ *  words for the person in its answer (ErrorOut's `message`), as safe text; null when it gave none. */
 export class ApiError extends Error {
   readonly said: string | null;
 
@@ -41,9 +41,9 @@ export class ApiError extends Error {
   ) {
     super(message);
     this.name = 'ApiError';
-    let answer: Proposed | null = null;
+    let answer: Schemas['ErrorOut'] | null = null;
     try {
-      answer = JSON.parse(body) as Proposed | null;
+      answer = JSON.parse(body) as Schemas['ErrorOut'] | null;
     } catch {}
     this.said = said(answer && answer.message);
   }

@@ -765,7 +765,7 @@ test('a video the server gave up, or a request it refuses, switches the voice-ov
   await later.pass(3000);
   assert.deepEqual(later.told.slice(-3), ['idle', 'error: помилка обробки', 'toast: помилка обробки']);
 
-  const refused = page(); // a refusal: the server's words when it gives them (proposed `message`), else a few here
+  const refused = page(); // a refusal: the server's words when it gives them (`message`), else a few here
   refused.server.down = new ApiError(404, 'HTTP 404', '{"detail":"no such video"}');
   refused.session.start();
   await refused.pass(0);

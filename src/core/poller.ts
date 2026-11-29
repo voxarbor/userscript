@@ -6,7 +6,7 @@ import type { Loader } from './loader';
 import type { Playback } from './playback';
 import { WINDOW_S } from '../api/client';
 import { bufferedAhead, needFetch, outOfReach, preparedPercent, quietOutage, quietRetry, voiceMode, windowIncomplete } from './scheduler';
-import { type Proposed, said } from './said';
+import { said } from './said';
 import type { Run, SessionHost } from './session';
 
 const POLL_MS = 3000; // while the video is not ready
@@ -193,7 +193,7 @@ export class Poller {
     s.progress = r.progress;
     s.error = said(r.error); // with a non-error status: a transient local-ai problem, shown but not fatal
     s.refused = said(r.refused);
-    s.statusText = said((r as Proposed).status_text);
+    s.statusText = said(r.status_text);
     if (r.voice && r.voice !== s.videoVoice) s.skipUntil = null;
     s.videoVoice = r.voice ?? s.videoVoice;
     this.offer(s);

@@ -9,11 +9,3 @@ export function said(text: unknown): string | null {
   const line = text.replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u2028-\u202e\u2066-\u2069\s]+/g, ' ').trim();
   return !line ? null : line.length > MOST ? line.slice(0, MOST - 1) + '…' : line;
 }
-
-/** What the server adds to its answers in the contract proposal (docs/contract-proposal.md), read when there:
- *  its words for the state of the video, and for a refusal. Until it does, the script's own few words stand. */
-export interface Proposed {
-  status_text?: string | null;
-  message?: string | null;
-  reason?: string | null;
-}
