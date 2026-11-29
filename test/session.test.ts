@@ -1234,3 +1234,25 @@ test('a server that goes away while audio is here ahead is asked again quietly; 
   await p.pass(3000);
   assert.equal(p.told.at(-1), 'offline: Сервер озвучки недоступний, повторю за 10 с');
 });
+
+test('full audit 71 · phrases asked for before a seek and answered after it do not drop what is kept at the new place', async () => {
+  const p = page();
+  p.server.phrases = [phrase(0, 1, 5), phrase(1, 600, 602)];
+  p.session.start();
+  await p.pass(0);
+  await p.frame(1);
+  assert.deepEqual(p.asked.slice(2), audioOf(0));
+
+  p.server.holdWindows = true;
+  p.video.currentTime = 600;
+  p.video.fire('seeking');
+  await p.pass(0);
+  p.video.currentTime = 1; // back, while the phrases from 600 are still on their way
+  p.video.fire('seeking');
+  await p.pass(0);
+  p.asked.length = 0;
+  await p.deliverWindow(); // the answer for 600: by now the viewer is at 1 again
+  await p.deliverWindow();
+  await p.frame(1);
+  assert.deepEqual(p.asked.filter((x) => x.startsWith('audio')), audioOf(1)); // phrase 0's audio was kept, not fetched again
+});

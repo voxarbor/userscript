@@ -66,7 +66,8 @@ export class FakeElement {
   }
 
   get isConnected(): boolean {
-    return this.doc.body.contains(this);
+    // a page of a test before is gone: what was in it is in no page
+    return (globalThis as { document?: unknown }).document === this.doc && this.doc.body.contains(this);
   }
 
   append(...kids: (FakeNode | string)[]): void {
@@ -189,6 +190,11 @@ class FakeDocument {
 
   removeEventListener(type: string, listener: Listener): void {
     this.capturing.set(type, (this.capturing.get(type) || []).filter((l) => l !== listener));
+  }
+
+  /** How many listeners the document has for an event. */
+  listening(type: string): number {
+    return (this.capturing.get(type) || []).length;
   }
 
   querySelector(selector: string): FakeElement | null {

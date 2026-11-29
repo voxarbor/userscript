@@ -18,11 +18,23 @@ export interface ReadyOffer {
 }
 
 const NOTHING: ReadyOffer = { ready: [], own: '' };
+const BUDGET_MS = 3000; // the longest the switching on waits to learn what is ready: the question is optional
 
 /** The offer for the video at url. Nothing to ask when the viewer answered for this video before (kept: the voice
  *  taken then, '' for their own), when they want the speakers told apart (a ready voice is one voice for all),
- *  when their own voice is ready too, or when the server cannot be asked: the voice-over never waits for this. */
-export async function readyOffer(
+ *  when their own voice is ready too, or when the server cannot be asked or is slow to say (BUDGET_MS): the
+ *  voice-over does not wait for this. */
+export function readyOffer(
+  api: Pick<ServerApi, 'voiced' | 'voices'>,
+  url: string,
+  S: Pick<Settings, 'voice' | 'mode'>,
+  kept: string | undefined,
+): Promise<ReadyOffer> {
+  const late = new Promise<ReadyOffer>((done) => setTimeout(done, BUDGET_MS, NOTHING));
+  return Promise.race([asked(api, url, S, kept), late]);
+}
+
+async function asked(
   api: Pick<ServerApi, 'voiced' | 'voices'>,
   url: string,
   S: Pick<Settings, 'voice' | 'mode'>,

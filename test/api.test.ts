@@ -148,3 +148,11 @@ test('every request is told to the journal when it ends: how long it took, the s
     'GET /v1/videos/k/speakers → network error, 140 ms',
   ]);
 });
+
+test('full audit 100 · a sample the server may be making waits as long as the server does; a phrase\'s audio does not', async () => {
+  const { sent, send } = fake(() => ({ response: new ArrayBuffer(1) }));
+  const api = new ServerApi(send, () => where);
+  await api.bytes('/v1/audio/1.opus');
+  await api.bytes('/v1/voices/anna/sample.opus', true);
+  assert.deepEqual(sent.map((r) => r.timeout), [30000, 125000]); // the server gives a cold sample 120 s (v1.py SAMPLE_TIMEOUT)
+});

@@ -27,12 +27,19 @@ function stage(): HTMLElement {
 /** Puts a window of the script (the settings, a question, a toast) where it is seen, and moves it there again
  *  whenever full screen begins or ends, for as long as it is in the page. */
 export function overPage(node: HTMLElement): void {
-  const follow = (): void => {
-    if (!node.isConnected) return document.removeEventListener('fullscreenchange', follow);
-    if (node.parentNode !== stage()) stage().append(node);
-  };
-  document.addEventListener('fullscreenchange', follow);
+  follow(); // forgets the windows that are gone
+  open.add(node);
+  document.removeEventListener('fullscreenchange', follow);
+  document.addEventListener('fullscreenchange', follow); // one listener, whatever the document is
   stage().append(node);
+}
+
+const open = new Set<HTMLElement>(); // the windows put over the page
+function follow(): void {
+  for (const node of open) {
+    if (!node.isConnected) open.delete(node);
+    else if (node.parentNode !== stage()) stage().append(node);
+  }
 }
 
 /** Keeps keys (space, arrows) and presses made in a window of the script away from the player, which may be

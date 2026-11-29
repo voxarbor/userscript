@@ -24,6 +24,7 @@ export type SpeakerView = Schemas['SpeakerViewOut'];
 export type DeviceCode = Schemas['DeviceCodeOut'];
 
 const TIMEOUT_MS = 30000;
+const SAMPLE_TIMEOUT_MS = 125000; // the server makes a sample it does not have for up to 120 s
 /** The stretch of phrases one segments request asks for: long enough that a server restart (a minute or so) passes
  *  unheard on the audio already here (ahead of the refetch margin, scheduler.ts). */
 export const WINDOW_S = 150;
@@ -115,12 +116,13 @@ export class ServerApi {
     return this.ask('POST', '/v1/device/token', body, false);
   }
 
-  /** A phrase's audio (or a voice sample): its bytes. path: as the server gave it, or a full address. */
-  bytes(path: string): Promise<ArrayBuffer> {
-    return this.ask<ArrayBuffer>('GET', path, undefined, true);
+  /** A phrase's audio (or a voice sample): its bytes. path: as the server gave it, or a full address. sample: the
+   *  server may be making it now, so it is waited for as long as the server takes. */
+  bytes(path: string, sample = false): Promise<ArrayBuffer> {
+    return this.ask<ArrayBuffer>('GET', path, undefined, true, sample ? SAMPLE_TIMEOUT_MS : TIMEOUT_MS);
   }
 
-  private ask<T>(method: string, path: string, body: object | undefined, binary: boolean): Promise<T> {
+  private ask<T>(method: string, path: string, body: object | undefined, binary: boolean, timeout = TIMEOUT_MS): Promise<T> {
     const { server, token } = this.access();
     const home = server.replace(/\/+$/, '');
     const url = /^https?:/.test(path) ? path : home + path;
@@ -137,7 +139,7 @@ export class ServerApi {
         method,
         url,
         headers: { ...(ours ? { Authorization: 'Bearer ' + token } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
-        timeout: TIMEOUT_MS,
+        timeout,
         onload: (r) => {
           if (r.status < 200 || r.status >= 300) return fail(r.status, `HTTP ${r.status}`, r.responseText);
           const own = /^server-timing:.*?\bdur=([\d.]+)/im.exec(r.responseHeaders || ''); // the server's own time

@@ -43,9 +43,5 @@ export const youtubeAdapter: SiteAdapter = {
   onNavigate(listener) {
     document.addEventListener('yt-navigate-finish', listener);
     window.addEventListener('state-navigateend', listener);
-    return () => {
-      document.removeEventListener('yt-navigate-finish', listener);
-      window.removeEventListener('state-navigateend', listener);
-    };
   },
 };

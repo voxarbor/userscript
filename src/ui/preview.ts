@@ -18,7 +18,7 @@ export class Previews {
     const turn = this.turn;
     const ctx = this.host.audio();
     await ctx.resume(); // at once, while the press still counts as the person's
-    const buf = await ctx.decodeAudioData(await this.host.api.bytes(path));
+    const buf = await ctx.decodeAudioData(await this.host.api.bytes(path, true));
     if (turn !== this.turn) return; // stopped, or another sample asked for, while this one was on its way
     const clip = (this.clip = ctx.createBufferSource());
     clip.buffer = buf;

@@ -207,7 +207,8 @@ export class Poller {
       // while the new audio is being made the phrase keeps the one it had: better than silence
       s.segs.set(seg.i, seg.audio || !had ? seg : { ...seg, audio: had.audio });
     }
-    for (const [i, seg] of s.segs) {
+    // only by where the viewer is now: an answer asked for before a seek would drop what is kept at the new place
+    for (const [i, seg] of gen === s.gen ? s.segs : []) {
       if (outOfReach(seg, from)) {
         s.segs.delete(i);
         s.bufs.delete(i);

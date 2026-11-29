@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 
 import type { Voice } from '../src/api/client';
 import { readyOffer } from '../src/core/ready';
@@ -54,4 +54,13 @@ test('the server is not asked at all after an answer for this video or when the 
 
 test('a server that cannot be asked offers nothing: the voice-over starts as it would', async () => {
   assert.deepEqual(await readyOffer(server(new Error('HTTP 404')), 'u', { voice: 'taras', mode: '' }, undefined), { ready: [], own: '' });
+});
+
+test('full audit 98 · a server slow to say what is ready is not waited for: the voice-over starts after three seconds', async () => {
+  vi.useFakeTimers();
+  const api = { voiced: () => new Promise<never>(() => {}), voices: async () => VOICES };
+  const offer = readyOffer(api, 'https://v/1', { voice: 'taras', mode: '' }, undefined);
+  await vi.advanceTimersByTimeAsync(3000);
+  assert.deepEqual(await offer, { ready: [], own: '' });
+  vi.useRealTimers();
 });

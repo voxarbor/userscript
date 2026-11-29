@@ -757,3 +757,27 @@ test('the whole page shown full screen (YouTube on a computer) or a bare <video>
   ui.openSettings();
   assert.deepEqual([video.children.length, layers().filter((e) => e !== video).length], [0, 1]);
 });
+
+test('full audit 91 · a window of the script that is gone is forgotten when the next one opens', () => {
+  const { doc, ui, layers } = page();
+  const heard = (): number => doc.listening('fullscreenchange');
+  ui.openSettings();
+  const first = heard();
+  for (let n = 0; n < 5; n++) {
+    ui.closeSettings();
+    ui.openSettings();
+  }
+  assert.equal(heard(), first); // it was one listener more for every window ever opened, each holding its window
+  ui.closeSettings();
+  doc.fire('fullscreenchange');
+  assert.equal(layers().length, 0);
+});
+
+test('full audit 100 · a sample played in the settings is asked for with the long wait', async () => {
+  const contexts = installAudio();
+  const asked: unknown[][] = [];
+  const { h } = host();
+  h.api.bytes = async (...args) => (asked.push(args), new ArrayBuffer(8));
+  await new Previews({ ...h, audio: () => contexts[0] ?? new AudioContext() }).playClip('/v1/voices/anna/sample.opus');
+  assert.deepEqual(asked, [['/v1/voices/anna/sample.opus', true]]);
+});
