@@ -165,7 +165,7 @@ export class Playback {
   private hold(s: Run, t: number): void {
     if (s.prep) return; // prepare() keeps the video for now
     const waiting = mustWait({ status: s.status, offline: s.offline, startHold: s.startHold,
-      waitForVoice: this.host.settings.waitForVoice, known: !!s.key && s.windowEnd != null });
+      waitForVoice: this.host.settings.waitForVoice, known: !!s.key && (s.windowEnd != null || s.held) }); // held: a seek or other voices forget the window, not the wait
     if (!waiting) return this.release(s);
     if (s.skipUntil !== null && t < s.skipUntil) return;
     s.skipUntil = null;

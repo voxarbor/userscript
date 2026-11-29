@@ -1296,3 +1296,26 @@ test('full audit u2 · a video the viewer started and then paused themselves is 
   p.session.stop();
   assert.equal(p.video.paused, true);
 });
+
+test('full audit u4 · a seek or a change of voices while the video waits for the voice-over does not let it go', async () => {
+  const p = page();
+  Object.assign(p.server, { status: 'voicing', progress: 0.2, voicedUntil: 0.5 });
+  p.session.start();
+  await p.pass(0);
+  await p.frame(0);
+  assert.equal(p.video.paused, true);
+
+  p.server.holdWindows = true; // the window of the new place is on its way
+  p.video.currentTime = 300;
+  p.video.fire('seeking');
+  p.video.fire('timeupdate');
+  await p.pass(0);
+  assert.equal(p.video.paused, true);
+  await p.deliverWindow();
+
+  p.settings.voice = 'anna';
+  p.session.voicesChanged();
+  p.video.fire('timeupdate');
+  await p.pass(0);
+  assert.equal(p.video.paused, true);
+});
