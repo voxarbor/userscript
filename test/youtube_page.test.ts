@@ -234,3 +234,37 @@ test('with several audio tracks the captions sent are the original audio ones, n
   assert.deepEqual(originalCaptions(tracks, [{ audioTrackId: 'en.4' }]), tracks); // not told: all of them
   assert.deepEqual(originalCaptions(tracks, []), tracks);
 });
+
+test('full audit 90 · the page goes to another video while the player is waited for: the wait ends, the captions are put back once, no other way is tried', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('location', new URL('https://www.youtube.com/watch?v=abcdefghijk'));
+  const set: unknown[] = [];
+  const fetched: string[] = [];
+  vi.stubGlobal('document', {
+    getElementById: (id: string) => id === 'movie_player' ? {
+      getPlayerResponse: () => ({
+        videoDetails: { videoId: 'abcdefghijk' },
+        captions: { playerCaptionsTracklistRenderer: { captionTracks: [{ languageCode: 'de', baseUrl: 'https://www.youtube.com/api/timedtext?v=abcdefghijk' }] } },
+      }),
+      getOption: () => null,
+      setOption: (_module: string, _option: string, value: unknown) => set.push(value),
+    } : null,
+    querySelector: () => null,
+  });
+  vi.stubGlobal('performance', { getEntriesByType: () => [] });
+  vi.stubGlobal('PerformanceObserver', class { observe(): void {} disconnect(): void {} });
+  vi.stubGlobal('fetch', async (url: string) => (fetched.push(url), new Response('{}')));
+  try {
+    let got: Awaited<ReturnType<typeof collectPage>> | null = null;
+    void collectPage().then((x) => (got = x));
+    await vi.advanceTimersByTimeAsync(1000);
+    assert.deepEqual([got, set], [null, [{ languageCode: 'de' }]]); // the captions are on, the player's request is waited for
+    vi.stubGlobal('location', new URL('https://www.youtube.com/watch?v=zzzzzzzzzzz'));
+    await vi.advanceTimersByTimeAsync(200);
+    assert.ok(got);
+    assert.deepEqual([set, fetched], [[{ languageCode: 'de' }, {}], []]);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
+});

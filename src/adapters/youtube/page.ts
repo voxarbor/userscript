@@ -141,7 +141,8 @@ async function ownRequest(videoId: string, ask: (() => Promise<() => void>) | nu
   let back = (): void => {};
   try {
     back = await ask();
-    for (let waited = 0; !url && waited < ASK_MS; waited += 200) await pause(200);
+    // another video on the page: its captions are no longer ours to keep switched
+    for (let waited = 0; !url && waited < ASK_MS && pageVideoId(location) === videoId; waited += 200) await pause(200);
   } finally {
     obs.disconnect();
     back(); // the viewer's captions as they were
@@ -283,6 +284,7 @@ export async function collectPage(): Promise<Collected> {
     ['button', () => (btn ? ownRequest(vd.videoId!, () => pressCC(btn)) : Promise.resolve(''))],
   ];
   for (const [via, way] of ways) {
+    if (pageVideoId(location) !== vd.videoId) break; // the page went on: nothing is asked or pressed on the next video
     const url = await way();
     if (!url) continue;
     const own = via !== 'base_url';
