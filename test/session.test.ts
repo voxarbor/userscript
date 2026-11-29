@@ -77,6 +77,8 @@ function page(over: Partial<Settings> = {}) {
     windows: false,
     /** The openings are answered only by deliverOpen(). */
     slowOpen: false,
+    /** The page's data is refused with it. */
+    pageRefused: null as Error | null,
   };
   /** reconnected: another tab has connected the script meanwhile (a refused token is no news for the person). */
   const site = { url: VIDEO_A as string | null, video: video as FakeVideo | null, ad: false,
@@ -100,6 +102,7 @@ function page(over: Partial<Settings> = {}) {
       async video(body) {
         asked.push('POST ' + JSON.stringify(body));
         if (server.down) throw server.down;
+        if (body.page && server.pageRefused) throw server.pageRefused;
         if (body.switch || !server.voice) server.voice = body.voice ?? null;
         if (server.slowOpen) await new Promise<void>((go) => heldOpens.push(go));
         return { video_key: 'k1', status: server.status, error: server.error, page_needed: server.pageNeeded,
@@ -1331,4 +1334,22 @@ test('full audit u7 · after a refusal nothing of the run is kept: the next swit
   p.session.start();
   await p.pass(0);
   assert.deepEqual(p.asked, [OPEN_A, 'GET k1 from 0']);
+});
+
+test('full audit u5 · page data the server refuses: its words are told once and written down', async () => {
+  const p = page();
+  Object.assign(p.server, { pageNeeded: true, status: 'translating',
+    pageRefused: new ApiError(422, 'HTTP 422', JSON.stringify({ detail: 'x', message: 'Субтитри завеликі', reason: 'too_large' })) });
+  p.session.start();
+  await p.pass(10_000);
+  assert.deepEqual(p.told.filter((x) => x.startsWith('toast')), ['toast: Субтитри завеликі']);
+  assert.ok(p.notes.includes('page: not sent (HTTP 422: Субтитри завеликі)'), p.notes.join('\n'));
+  assert.equal(p.session.on, true); // the voice-over goes on: the server gets the captions itself
+
+  const wordless = page(); // no words from the server (a lost answer): the journal alone
+  Object.assign(wordless.server, { pageNeeded: true, pageRefused: new ApiError(0, 'timeout') });
+  wordless.session.start();
+  await wordless.pass(0);
+  assert.deepEqual(wordless.told.filter((x) => x.startsWith('toast')), []);
+  assert.ok(wordless.notes.includes('page: not sent (timeout)'));
 });

@@ -263,7 +263,9 @@ export class Poller {
         : `page: no captions (${page.subs_missing}), ${took}`);
       if (!s.stopped) await this.host.api.video({ url: s.url, page_support: true, page });
     } catch (e) {
-      this.host.note(`page: not sent (${(e as Error).message})`);
+      const words = (e as { said?: string | null }).said; // the server's own words for its refusal (too large, invalid)
+      this.host.note(`page: not sent (${(e as Error).message}${words ? ': ' + words : ''})`);
+      if (words && !s.stopped) this.host.toast(words);
     }
   }
 }
