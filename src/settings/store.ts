@@ -112,6 +112,12 @@ export class SettingsStore {
     const { token, account } = this.current;
     this.platform.setValue(CONNECTION, { token, account });
     Object.assign(this.base, { token, account });
+    // the value of before the split keeps its token otherwise, also after «Відключити»: the connection lives above only
+    const legacy = this.platform.getValue<Partial<Settings> | null>(LEGACY, null);
+    if (legacy && ('token' in legacy || 'account' in legacy)) {
+      const { token: _token, account: _account, ...rest } = legacy;
+      this.platform.setValue(LEGACY, rest);
+    }
   }
 
   refuseConnection(token: string): void {

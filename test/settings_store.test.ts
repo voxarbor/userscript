@@ -138,3 +138,36 @@ test('№33 · відхилене старе підключення після �
   const fresh = new SettingsStore(platform).current;
   assert.deepEqual([fresh.token, fresh.account, fresh.voice], ['', '', 'a']);
 });
+
+test('audit 10 · «Відключити» takes the token out of the old «settings» value too, and leaves the rest of it', async () => {
+  const platform = new MemoryPlatform({ settings: { token: 'old', account: 'А', voice: 'a' } });
+  const store = new SettingsStore(platform);
+  store.current.token = store.current.account = '';
+  store.saveConnection();
+  assert.deepEqual(platform.getValue('settings', null), { voice: 'a' });
+  assert.deepEqual([new SettingsStore(platform).current.token, new SettingsStore(platform).current.voice], ['', 'a']);
+
+  const values = new Map([['settings', JSON.stringify({ token: 'old', account: 'А', voice: 'a' })]]); // a manager with GM.* alone
+  vi.stubGlobal('GM', {
+    getValue: async (key: string) => values.get(key),
+    setValue: async (key: string, value: string) => { values.set(key, value); },
+    xmlHttpRequest: () => {},
+  });
+  try {
+    const tab = new SettingsStore((await scriptManager())!);
+    tab.current.token = tab.current.account = '';
+    tab.saveConnection();
+    await Promise.resolve();
+    assert.doesNotMatch([...values.values()].join(), /old/);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test('audit 10 · a store with no old «settings» value gets none written at a connection', () => {
+  const platform = new MemoryPlatform();
+  const store = new SettingsStore(platform);
+  Object.assign(store.current, { token: 'new', account: 'Б' });
+  store.saveConnection();
+  assert.equal(platform.getValue('settings', null), null);
+});
