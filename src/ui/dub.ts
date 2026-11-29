@@ -3,7 +3,7 @@ import { choice, openDialog } from './dialog';
 import { el } from './dom';
 
 export class DubQuestion {
-  private dialog: HTMLElement | null = null;
+  private dialog: (() => void) | null = null;
 
   /** The question is on the screen, not answered yet. */
   get asked(): boolean {
@@ -17,8 +17,7 @@ export class DubQuestion {
       onAnswer(go);
     };
     const go = choice('Озвучити', () => done(true), true);
-    this.dialog = openDialog([
-      el('div', { textContent: 'У цього відео вже є українська доріжка від YouTube. Все одно озвучити?' }),
+    this.dialog = openDialog('У цього відео вже є українська доріжка від YouTube. Все одно озвучити?', [
       el('div', { style: 'display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:14px' },
         choice('Скасувати', () => done(false)), go)], () => done(false));
     go.focus();
@@ -26,7 +25,7 @@ export class DubQuestion {
 
   /** Takes the question away unanswered. */
   drop(): void {
-    if (this.dialog) this.dialog.remove();
+    if (this.dialog) this.dialog();
     this.dialog = null;
   }
 }

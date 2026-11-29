@@ -3,7 +3,7 @@
 // panel «Голоси».
 import type { VideoVoices, Voice } from '../api/client';
 import { deviceName, signIn } from '../core/signin';
-import { el, overPage, shield } from './dom';
+import { el, modal, shield } from './dom';
 import { fmtDur, groupVoices, voicedMark } from './format';
 import type { UiHost } from './host';
 import type { Previews } from './preview';
@@ -15,7 +15,7 @@ type TabId = 'main' | 'voices' | 'speakers';
 const TABS: [TabId, string][] = [['main', 'Основні'], ['voices', 'Голоси'], ['speakers', 'Мовці']];
 
 export class SettingsWindow {
-  private win: { root: HTMLElement; show: (tab: TabId) => Promise<void> } | null = null;
+  private win: { show: (tab: TabId) => Promise<void>; close: () => void } | null = null;
   private signing = false; // «Підключити» waits for the site: one sign-in at a time, whether the window stays open or not
   private signNote: string | null = null; // what the sign-in says now (its code, or why it failed); null: nothing
   private connection: HTMLElement | null = null; // the box of the connection on «Основні», as shown last
@@ -67,19 +67,19 @@ export class SettingsWindow {
     const head = el('div', { style: 'position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:16px 60px 14px 22px' },
       el('div', { textContent: 'VoxArbor UA', style: 'font-weight:700;font-size:18px;white-space:nowrap' }), bar, close); // ✕ pinned: narrow screens wrap the tabs
     const root = el('div', {}, head, body);
-    this.win = { root, show };
+
     root.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);' + PANEL_CSS +
       ';width:min(900px,94vw);height:min(640px,88vh);display:flex;flex-direction:column;overflow:hidden';
     shield(root); // the site's hotkeys stay out of the inputs, and the player around the window gets no click made in it
     root.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') this.close();
     });
-    overPage(root);
+    this.win = { show, close: modal(root, 'Налаштування VoxArbor UA') };
     void show(tab);
   }
 
   close(): void {
-    if (this.win) this.win.root.remove();
+    if (this.win) this.win.close();
     this.win = null;
     this.previews.stopClip();
     this.previews.stopOriginal();
@@ -187,15 +187,18 @@ export class SettingsWindow {
       const ring = v.id === settings.voice ? '0 0 0 2px #f1f1f1' : voicedMark(voiced, v.id) ? '0 0 0 1px #4e4' : 'none';
       c.style.boxShadow = ring.replace(/^0/, 'inset 0');
       c.style.background = v.id === settings.voice ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.06)';
+      (c.firstChild as HTMLElement).ariaPressed = String(v.id === settings.voice);
     };
     const cards = (items: Voice[]): HTMLElement => grid(220, items.map((v) => {
       const mark = voicedMark(voiced, v.id);
+      const play = playBtn('Зразок голосу', () => this.previews.playClip(v.sample));
+      // the name is a button, so the keyboard picks a voice too; the whole card takes the click as before
       const c = card('cursor:pointer',
-        el('span', { textContent: v.label, style: 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap', title: v.label }),
-        mark ? el('span', { textContent: mark.trim(), style: 'color:#8f8;font-size:13px' }) : '',
-        playBtn('Зразок голосу', () => this.previews.playClip(v.sample)));
+        el('button', { type: 'button', textContent: v.label, title: v.label, style: 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;' +
+          'white-space:nowrap;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer' }),
+        mark ? el('span', { textContent: mark.trim(), style: 'color:#8f8;font-size:13px' }) : '', play);
       c.addEventListener('click', (e) => {
-        if ((e.target as Element).closest('button') || v.id === settings.voice) return; // ▶ only plays the sample
+        if ((e.target as Element).closest('button') === play || v.id === settings.voice) return; // ▶ only plays the sample
         settings.voice = v.id;
         host.store.save();
         host.onVoicesChanged();

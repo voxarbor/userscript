@@ -5,7 +5,7 @@ import { el } from './dom';
 import { playBtn } from './widgets';
 
 export class ReadyQuestion {
-  private dialog: HTMLElement | null = null;
+  private dialog: (() => void) | null = null;
 
   /** play(path): plays a voice's sample; stop(): silences it (the question is gone). */
   constructor(
@@ -36,8 +36,7 @@ export class ReadyQuestion {
     const anew = choice('Озвучити новим: ' + own, () => done(''));
     anew.style.cssText += ';max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
     anew.title = own;
-    this.dialog = openDialog([
-      el('div', { textContent: 'Уже озвучено цими голосами:' }),
+    this.dialog = openDialog('Уже озвучено цими голосами:', [
       ...rows,
       el('div', { style: 'display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:14px' },
         choice('Скасувати', () => this.drop()), anew)], () => this.drop());
@@ -47,7 +46,7 @@ export class ReadyQuestion {
   /** Takes the question away unanswered; a sample that sounds for it stops. */
   drop(): void {
     if (this.dialog) {
-      this.dialog.remove();
+      this.dialog();
       this.stop();
     }
     this.dialog = null;

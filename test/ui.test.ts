@@ -313,20 +313,23 @@ test('the voices tab: a card per voice by gender; a click picks the voice, ▶ o
   await settle();
   const body = layers()[0]!.children[1]!;
   assert.deepEqual(texts(body.children).slice(1, 7), ['Чоловічі', 'Борис▶', 'Жіночі', 'Анна● 50%▶', 'Інші', 'Робот▶']);
-  const card = (label: string) => body.all('span').find((s) => s.textContent === label)!.parentNode!;
+  const name = (label: string) => body.all('button').find((b) => b.textContent === label)!; // a button: the keyboard picks a voice too
+  const card = (label: string) => name(label).parentNode!;
+  assert.deepEqual(['Борис', 'Анна'].map((label) => name(label).ariaPressed), ['true', 'false']);
   const chosen = () => ['Борис', 'Анна', 'Робот'].filter((label) => card(label).style.background === 'rgba(255,255,255,.16)');
   assert.deepEqual(chosen(), ['Борис']);
   assert.equal(card('Анна').style.boxShadow, 'inset 0 0 0 1px #4e4'); // already voiced for this video
 
-  const play = card('Анна').all('button')[0]!;
+  const play = card('Анна').all('button')[1]!;
   play.fire('click');
   await settle();
   assert.deepEqual([play.textContent, play.title], ['!', 'Зразок голосу: no sound here']); // a failure is shown
   assert.deepEqual([settings.voice, told], ['borys', []]);
 
-  card('Анна').fire('click');
+  name('Анна').fire('click'); // also what Enter and the space bar do on a button
   assert.deepEqual([settings.voice, saved().voice, told], ['anna', 'anna', ['voices changed']]);
   assert.deepEqual(chosen(), ['Анна']);
+  assert.deepEqual(['Борис', 'Анна'].map((label) => name(label).ariaPressed), ['false', 'true']);
   card('Анна').fire('click'); // the chosen one again: nothing to do
   assert.deepEqual(told, ['voices changed']);
 
@@ -676,7 +679,7 @@ test('the voices are the server\'s answer to a connection: asked once, and again
   ui.openSettings();
   tabs()[1]!.fire('click');
   await settle();
-  assert.deepEqual(texts(layers()[0]!.all('span')).filter((t) => ['Борис', 'Ольга'].includes(t)), ['Ольга']); // no reload of the page needed
+  assert.deepEqual(texts(layers()[0]!.all('button')).filter((t) => ['Борис', 'Ольга'].includes(t)), ['Ольга']); // no reload of the page needed
 });
 
 test('a failed asking for the voices is not kept; an answer that comes after the connection changed is not either', async () => {
@@ -780,4 +783,30 @@ test('full audit 100 · a sample played in the settings is asked for with the lo
   h.api.bytes = async (...args) => (asked.push(args), new ArrayBuffer(8));
   await new Previews({ ...h, audio: () => new AudioContext() }).playClip('/v1/voices/anna/sample.opus');
   assert.deepEqual(asked, [['/v1/voices/anna/sample.opus', true]]);
+});
+
+test('full audit 94 · a window of the script is a named modal dialog: the focus goes in, Tab stays inside, and the focus goes back when it closes', () => {
+  const { doc, ui, main, layers } = page();
+  main.focus();
+  const question = new DubQuestion();
+  question.ask(() => {});
+  const dialog = layers()[0]!;
+  assert.deepEqual([dialog.role, dialog.ariaModal, dialog.ariaLabel, dialog.tabIndex],
+    ['dialog', 'true', 'У цього відео вже є українська доріжка від YouTube. Все одно озвучити?', -1]);
+  const [cancel, go] = dialog.all('button') as [FakeElement, FakeElement];
+  assert.equal(doc.activeElement, go);
+  go.fire('keydown', { key: 'Tab' }); // from the last control: round to the first
+  assert.equal(doc.activeElement, cancel);
+  cancel.fire('keydown', { key: 'Tab', shiftKey: true });
+  assert.equal(doc.activeElement, go);
+  go.fire('keydown', { key: 'Tab', shiftKey: true }); // inside: the browser moves the focus itself
+  assert.equal(doc.activeElement, go);
+  dialog.fire('keydown', { key: 'Escape' });
+  assert.equal(doc.activeElement, main);
+
+  ui.openSettings(); // the settings window has the focus itself, so Escape works before anything in it is pressed
+  const win = layers()[0]!;
+  assert.deepEqual([win.role, win.ariaModal, win.ariaLabel, doc.activeElement], ['dialog', 'true', 'Налаштування VoxArbor UA', win]);
+  ui.closeSettings();
+  assert.equal(doc.activeElement, main);
 });

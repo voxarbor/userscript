@@ -8,6 +8,7 @@ interface FakeEvent {
   type: string;
   target: FakeElement;
   key?: string;
+  shiftKey?: boolean;
   pointerType?: string;
   stopped: boolean;
   stopPropagation(): void;
@@ -121,6 +122,11 @@ export class FakeElement {
     return this.children.flatMap((c) => (c.tagName === tag ? [c] : []).concat(c.all(tag)));
   }
 
+  /** Every element of the tags («a,b») inside this one, in the order of the page. */
+  querySelectorAll(tags: string): FakeElement[] {
+    return this.children.flatMap((c) => (tags.split(',').includes(c.tagName) ? [c] : []).concat(c.querySelectorAll(tags)));
+  }
+
   setAttribute(name: string, value: string): void {
     this.attributes[name] = value;
   }
@@ -145,7 +151,7 @@ export class FakeElement {
   }
 
   /** Sends an event of the type from this element, as the browser would after the user's action. */
-  fire(type: string, init: { key?: string; pointerType?: string } = {}): FakeEvent {
+  fire(type: string, init: { key?: string; shiftKey?: boolean; pointerType?: string } = {}): FakeEvent {
     const event: FakeEvent = {
       type,
       target: this,

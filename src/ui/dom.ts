@@ -34,6 +34,28 @@ export function overPage(node: HTMLElement): void {
   stage().append(node);
 }
 
+/** Puts a window of the script over the page as a dialog: named for a screen reader, modal, the focus in it (so
+ *  its keys work at once) and Tab kept inside. -> takes it away and gives the focus back to what had it. */
+export function modal(node: HTMLElement, name: string): () => void {
+  const before = document.activeElement as HTMLElement | null;
+  Object.assign(node, { role: 'dialog', ariaModal: 'true', ariaLabel: name, tabIndex: -1 });
+  node.style.outline = 'none'; // the window itself shows no focus ring
+  node.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const stops = [...node.querySelectorAll<HTMLButtonElement>('button,input,select,textarea,a')].filter((x) => !x.disabled);
+    const [edge, next] = e.shiftKey ? [stops[0], stops[stops.length - 1]] : [stops[stops.length - 1], stops[0]];
+    if (document.activeElement !== edge && document.activeElement !== node) return; // inside: the browser moves it
+    e.preventDefault();
+    next?.focus();
+  });
+  overPage(node);
+  node.focus();
+  return () => {
+    node.remove();
+    before?.focus();
+  };
+}
+
 const open = new Set<HTMLElement>(); // the windows put over the page
 function follow(): void {
   for (const node of open) {
