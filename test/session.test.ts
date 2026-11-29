@@ -1319,3 +1319,16 @@ test('full audit u4 · a seek or a change of voices while the video waits for th
   await p.pass(0);
   assert.equal(p.video.paused, true);
 });
+
+test('full audit u7 · after a refusal nothing of the run is kept: the next switching on opens the video anew', async () => {
+  const p = page();
+  Object.assign(p.server, { status: null, refused: 'Вам не можна' }); // nothing to read, nothing made for them
+  p.session.start();
+  await p.pass(0);
+  assert.deepEqual([p.session.on, p.told.at(-1)], [false, 'toast: Вам не можна']);
+  p.asked.length = 0;
+  Object.assign(p.server, { status: 'ready', refused: null });
+  p.session.start();
+  await p.pass(0);
+  assert.deepEqual(p.asked, [OPEN_A, 'GET k1 from 0']);
+});

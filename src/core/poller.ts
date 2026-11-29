@@ -134,7 +134,7 @@ export class Poller {
       }
       const wait = e.status === 429 || e.status === 408; // the server (or a proxy before it) asks to come later
       if (e.fatal || (!wait && e.status !== undefined && e.status >= 400 && e.status < 500)) {
-        this.stop();
+        this.stop(false); // a refused run's key is of no use to the next switching on
         const words = e.fatal ? e.message : e.said || `Сервер відмовив (${e.message})`;
         this.host.setState('error', words);
         return this.host.toast(words);
