@@ -9,6 +9,9 @@ const FIELDS: [string, string][] = [
   ['description', 'Ukrainian voice-over for videos via a self-hosted VoxArbor UA server'],
   ['match', '*://*.youtube.com/*'],
   ['match', '__VOXARBOR_SERVER__/panel/install*'], // «Скрипт»: connects there by itself (core/autolink.ts)
+  // @match has no negation: YouTube Music and YouTube Studio are youtube.com hosts with nothing to voice over
+  ['exclude', '*://music.youtube.com/*'],
+  ['exclude', '*://studio.youtube.com/*'],
   ['grant', 'GM_xmlhttpRequest'],
   ['grant', 'GM_getValue'],
   ['grant', 'GM_setValue'],
