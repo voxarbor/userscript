@@ -258,7 +258,15 @@ export class VoiceoverSession {
       note('playing');
       goOn();
     });
-    on('ratechange', () => s.sources.forEach((x) => (x.src.playbackRate.value = video.playbackRate)));
+    // Another speed: a start or a fade scheduled at the speed before would come at the wrong moment. As after a
+    // seek, what sounds or waits to stops and the phrases are joined again where the video is, at the new speed.
+    on('ratechange', () => {
+      if (s.sources.every((x) => x.src.playbackRate.value === video.playbackRate)) return; // the same speed, or nothing to redo
+      note(`speed ${video.playbackRate}`);
+      this.playback.stopSources(s);
+      s.done.clear();
+      this.playback.tick(s);
+    });
     on('volumechange', () => this.playback.adoptVolume(s));
     on('timeupdate', () => {
       if (video.readyState > 2) goOn(); // the time moves again: should «playing» not come, the voice-over is not left mute

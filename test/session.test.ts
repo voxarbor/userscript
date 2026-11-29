@@ -267,16 +267,42 @@ test('a phrase is started at its time, once, through its own gain and the voice 
   p.session.voiceVolumeChanged();
   assert.equal(voice!.gain.value, 0.25);
   p.video.playbackRate = 2;
-  p.video.fire('ratechange');
-  assert.equal(first.playbackRate.value, 2); // what sounds follows the video's speed
+  p.video.fire('ratechange'); // what sounds goes on from where the video is, at the video's speed (audit 9)
+  const again = p.sounds()[1]!;
+  assert.deepEqual([p.sounds().length, first.stopped, again.started, again.playbackRate.value], [2, 'now', { when: 100, offset: 0.125 }, 2]);
+  p.video.fire('ratechange'); // the same speed told again: nothing to redo
+  assert.deepEqual([p.sounds().length, again.stopped], [2, null]);
 
   await p.frame(5.0625); // a frame a little late: the phrase starts that far into its audio
-  const second = p.sounds()[1]!;
+  const second = p.sounds()[2]!;
   assert.deepEqual([second.started, second.playbackRate.value, second.gains[1]], [{ when: 100, offset: 0.0625 }, 2, voice]);
   await p.frame(9); // its audio never came: the phrase is skipped
-  assert.equal(p.sounds().length, 2);
+  assert.equal(p.sounds().length, 3);
   await p.frame(12.875); // at double speed the wait for the start is half as long
-  assert.deepEqual(p.sounds()[2]!.started, { when: 100.0625, offset: 0 });
+  assert.deepEqual(p.sounds()[3]!.started, { when: 100.0625, offset: 0 });
+});
+
+test('audit 9 · another speed re-plans what was scheduled at the speed before: the start that waited and the fade of the phrase before it', async () => {
+  const p = page();
+  p.server.phrases = [phrase(0, 1, 3), phrase(1, 3, 5)];
+  p.server.clips = { '/v1/audio/0.opus': 4 }; // runs over the next one, which has no room to wait: it is faded out at 3
+  p.session.start();
+  await p.pass(0);
+  p.audio().currentTime = 100;
+  await p.frame(1);
+  await p.frame(2.75); // the second is scheduled a quarter of a second ahead, the first fades out then
+  const [first, second] = p.sounds();
+  assert.deepEqual([second!.started, first!.stopped], [{ when: 100.25, offset: 0 }, 100.33]);
+
+  p.video.playbackRate = 0.5; // the video reaches 3 in half a second now, not in a quarter
+  p.video.fire('ratechange');
+  assert.deepEqual([first!.stopped, second!.stopped], ['now', 'now']); // neither is left to start or to fade at the old moment
+  // as after a seek: the second starts when the video is at 3; the first, a quarter of a second from its cut, is not joined again
+  assert.equal(p.sounds().length, 3);
+  assert.deepEqual([p.sounds()[2]!.started, p.sounds()[2]!.playbackRate.value], [{ when: 100.5, offset: 0 }, 0.5]);
+  await p.frame(2.875);
+  await p.frame(3);
+  assert.equal(p.sounds().length, 3); // and only once
 });
 
 test('a phrase waits for the one before it while its own slot has room; else the one before fades out', async () => {
