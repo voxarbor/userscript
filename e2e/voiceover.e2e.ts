@@ -22,7 +22,8 @@ test('start: switching on opens the video where it plays and voices the phrases 
   // each phrase starts at its place in the video (phrases at 1 + 4k s)
   for (const s of starts) {
     const into = (((s.t - 1) % 4) + 4) % 4; // how far into a phrase's slot the video was
-    expect(into < 0.7 || into > 3.8, `a phrase started at ${s.t}`).toBe(true);
+    // t: when the start was handed to the audio clock, up to 0.3 s ahead of the phrase (scheduler TOLERANCE)
+    expect(into < 0.7 || into > 3.65, `a phrase started at ${s.t}`).toBe(true);
   }
   expect(await o.state()).toBe('100%');
 });
