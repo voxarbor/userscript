@@ -15,7 +15,7 @@ afterEach(() => {
 
 const VIDEO_A = 'https://www.youtube.com/watch?v=aaaaaaaaaaa';
 const VIDEO_B = 'https://www.youtube.com/watch?v=bbbbbbbbbbb';
-const OPEN_A = `POST {"url":"${VIDEO_A}","voice":"Speaker_53","lead_male":"","lead_female":"","page_support":true,"switch":false,"from":0}`;
+const OPEN_A = `POST {"url":"${VIDEO_A}","voice":"Speaker_53","page_support":true,"switch":false,"from":0}`;
 
 /** A video element as far as the session uses it. As in a browser, play() and pause() act at once and their
  *  events come after the code that called them. */
@@ -467,7 +467,7 @@ test('another voice or speakers\' mode goes to the server in a new POST and the 
   p.session.voicesChanged();
   await p.pass(0);
   assert.deepEqual(p.asked, [
-    `POST {"url":"${VIDEO_A}","voice":"anna","mode":"two","lead_male":"","lead_female":"anna","page_support":true,"switch":true,"from":0}`,
+    `POST {"url":"${VIDEO_A}","voice":"anna","mode":"two","lead_female":"anna","page_support":true,"switch":true,"from":0}`,
     'GET k1 from 0', ...audioOf(0)]);
 
   p.asked.length = 0;
@@ -476,11 +476,37 @@ test('another voice or speakers\' mode goes to the server in a new POST and the 
   assert.deepEqual(p.asked, ['GET k1 from 0', ...audioOf(0)]);
 });
 
+test('audit 8 · a lead voice not chosen is left out of the POST (the server\'s default acts); one taken back during the run is cleared', async () => {
+  const p = page();
+  p.session.start();
+  await p.pass(0);
+  const post = (): Record<string, unknown> => JSON.parse(p.asked.find((a) => a.startsWith('POST'))!.slice(5));
+  assert.deepEqual(['lead_male' in post(), 'lead_female' in post()], [false, false]);
+
+  p.asked.length = 0;
+  Object.assign(p.settings, { mode: 'two', leadFemale: 'anna' });
+  p.session.voicesChanged();
+  await p.pass(0);
+  assert.deepEqual(['lead_male' in post(), post().lead_female], [false, 'anna']); // the one chosen is sent
+
+  p.asked.length = 0;
+  p.settings.leadFemale = '';
+  p.session.voicesChanged();
+  await p.pass(0);
+  assert.deepEqual(['lead_male' in post(), post().lead_female, post().switch], [false, '', true]); // taken back: cleared on the server
+
+  p.asked.length = 0;
+  p.settings.voice = 'taras';
+  p.session.voicesChanged();
+  await p.pass(0);
+  assert.deepEqual(['lead_male' in post(), 'lead_female' in post()], [false, false]); // nothing more to clear
+});
+
 test('a voice taken for this video alone voices it by itself; a choice in the settings takes over', async () => {
   const p = page({ voice: 'taras', mode: 'two', leadFemale: 'olena' });
   p.session.start('anna');
   await p.pass(0);
-  const alone = `POST {"url":"${VIDEO_A}","voice":"anna","mode":"one","lead_male":"","lead_female":"","page_support":true,"switch":true,"from":0}`;
+  const alone = `POST {"url":"${VIDEO_A}","voice":"anna","mode":"one","page_support":true,"switch":true,"from":0}`;
   assert.deepEqual(p.asked, [alone, 'GET k1 from 0']);
 
   p.session.stop();
@@ -491,7 +517,7 @@ test('a voice taken for this video alone voices it by itself; a choice in the se
   p.session.stop();
   p.session.start(); // and not for the voices of the settings
   await p.pass(0);
-  const own = `POST {"url":"${VIDEO_A}","voice":"taras","mode":"two","lead_male":"","lead_female":"olena","page_support":true,"switch":false,"from":0}`;
+  const own = `POST {"url":"${VIDEO_A}","voice":"taras","mode":"two","lead_female":"olena","page_support":true,"switch":false,"from":0}`;
   assert.deepEqual(p.asked.slice(1), [own, 'GET k1 from 0']);
 
   p.session.stop();

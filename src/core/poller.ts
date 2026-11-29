@@ -31,6 +31,12 @@ const place = (video: HTMLVideoElement): number => Math.round(Math.max(0, video.
 /** The server gave the video up: asking again would not help. message: its words (safe text, said()). */
 const fatal = (message: string | null): Error => Object.assign(new Error(said(message) || 'помилка обробки'), { fatal: true });
 
+/** A lead voice as the server is told it. Chosen: sent. None chosen: left out, so a new video gets the server's
+ *  default lead and a video's own stays (null on the server). Taken back during this run (the POST before sent
+ *  one): '', which clears it there. */
+const lead = (field: 'lead_male' | 'lead_female', chosen: string, had: string | undefined): Partial<VideoIn> =>
+  (chosen || had ? { [field]: chosen } : {});
+
 export class Poller {
   /** stop(): switches the voice-over off (a refused token, a video the server gave up). */
   constructor(
@@ -50,11 +56,13 @@ export class Poller {
 
   /** Opens the video on the server for this viewer, at the place the video is at; change: the voices are switched
    *  for everybody. held: the viewer waits to watch, though the video is paused. -> the place asked for and the
-   *  answer, which carries the phrases from that place when the server knows how (window). */
-  private open(url: string, video: HTMLVideoElement, voices: Voices, change: boolean, held: boolean): { from: number; answer: Promise<VideoOut> } {
+   *  answer, which carries the phrases from that place when the server knows how (window). told: the voices the
+   *  server has from this run ('' before its first POST). */
+  private open(url: string, video: HTMLVideoElement, voices: Voices, change: boolean, held: boolean, told: string): { from: number; answer: Promise<VideoOut> } {
     const from = place(video);
+    const [hadMale, hadFemale] = told.split('|').slice(-2); // the lead voices of the POST before (voiceMode)
     const body: VideoIn = { url, voice: voices.voice, ...(voices.mode ? { mode: voices.mode } : {}),
-      lead_male: voices.leadMale || '', lead_female: voices.leadFemale || '', page_support: true, switch: change, from,
+      ...lead('lead_male', voices.leadMale, hadMale), ...lead('lead_female', voices.leadFemale, hadFemale), page_support: true, switch: change, from,
       ...(video.paused && !held ? { paused: true } : {}) };
     return { from, answer: this.host.api.video(body) };
   }
@@ -80,7 +88,7 @@ export class Poller {
         const gen = s.gen;
         const round = s.voices;
         s.toldPaused = s.video.paused && !s.held;
-        const { from, answer } = this.open(s.url, s.video, voices, change, s.held);
+        const { from, answer } = this.open(s.url, s.video, voices, change, s.held, s.mode);
         const r = await answer;
         if (s.stopped) return; // switched off meanwhile: nothing more is asked or collected for it
         s.wantSwitch = false;
