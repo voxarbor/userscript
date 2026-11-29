@@ -778,6 +778,6 @@ test('full audit 100 · a sample played in the settings is asked for with the lo
   const asked: unknown[][] = [];
   const { h } = host();
   h.api.bytes = async (...args) => (asked.push(args), new ArrayBuffer(8));
-  await new Previews({ ...h, audio: () => contexts[0] ?? new AudioContext() }).playClip('/v1/voices/anna/sample.opus');
+  await new Previews({ ...h, audio: () => new AudioContext() }).playClip('/v1/voices/anna/sample.opus');
   assert.deepEqual(asked, [['/v1/voices/anna/sample.opus', true]]);
 });
