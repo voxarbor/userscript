@@ -1256,3 +1256,26 @@ test('full audit 71 · phrases asked for before a seek and answered after it do 
   await p.frame(1);
   assert.deepEqual(p.asked.filter((x) => x.startsWith('audio')), audioOf(1)); // phrase 0's audio was kept, not fetched again
 });
+
+test('full audit u1 · during an ad the server is not told the ad\'s time, and the phrase the ad cut is heard on after it', async () => {
+  const p = page();
+  p.server.phrases = [phrase(0, 1199, 1205), phrase(1, 1210, 1212)];
+  p.server.clips['/v1/audio/0.opus'] = 6;
+  p.video.currentTime = 1199;
+  p.session.start();
+  await p.pass(0);
+  await p.frame(1199);
+  assert.equal(p.sounds().length, 1);
+
+  p.asked.length = 0;
+  p.site.ad = true;
+  await p.frame(7); // the ad's own time
+  await p.pass(61_000); // past the heartbeat
+  assert.deepEqual(p.asked, []);
+
+  p.site.ad = false;
+  await p.frame(1201);
+  assert.deepEqual([p.sounds().length, p.sounds()[1]!.started!.offset], [2, 2]); // no «seeking» came: joined where the video is
+  await p.pass(1000);
+  assert.deepEqual(p.asked, ['GET k1 from 1201']);
+});

@@ -48,6 +48,8 @@ export class Playback {
     // an ad plays in the video's place, or a speaker's own words are listened to: the voice-over stays out
     const ad = s.original || site.inAd(v);
     if (ad && s.sources.length) this.stopSources(s);
+    if (s.ad && !ad) s.done.clear(); // the phrase the ad cut is joined where the video is: no «seeking» need come
+    s.ad = ad;
     if (!v.seeking && !ad) {
       for (const seg of due(s.list, t, !v.paused, s.done, (x) => s.bufs.get(x.i)?.buffer?.duration)) {
         const buf = s.bufs.get(seg.i)?.buffer;

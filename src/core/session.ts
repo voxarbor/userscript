@@ -122,6 +122,8 @@ export class Run {
   stalled = false;
   /** A speaker's own words are being played from the video: the voice-over stays out of them. */
   original = false;
+  /** At the last tick the voice-over stayed out (an ad, the original's sample). */
+  ad = false;
   lastTick = 0;
   raf = 0;
 

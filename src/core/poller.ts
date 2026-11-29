@@ -61,6 +61,8 @@ export class Poller {
 
   private async poll(s: Run): Promise<void> {
     if (s.stopped) return;
+    // an ad plays in an opened video's place: the time is the ad's own, the server is not told it
+    if (s.key && this.host.site.inAd(s.video)) return this.kick(s, IDLE_MS);
     const { settings: S, api } = this.host;
     s.busy = true;
     let delay = s.held ? HELD_POLL_MS : POLL_MS; // paused there is no frame loop, poll() releases the hold
