@@ -123,3 +123,18 @@ test('a short on a phone: a capsule over the page under YouTube\'s top bar, not 
 test('nothing mounted yet: nothing to move', () => {
   assert.equal(youtube('/watch').controls.wantsRemount(), false);
 });
+
+test('leaving an overlay releases its document listeners and hide timer', () => {
+  const { doc, controls, mount, where } = youtube('/shorts/abc');
+  const counts = () => ['pointerdown', 'pointermove', 'touchstart'].map((ev) => doc.listening(ev));
+  mount();
+  assert.deepEqual(counts(), [1, 1, 1]);
+  where.pathname = '/watch';
+  mount();
+  assert.deepEqual(counts(), [0, 0, 0]);
+  where.pathname = '/shorts/abc';
+  mount();
+  controls.unmount();
+  assert.deepEqual(counts(), [0, 0, 0]);
+  assert.equal(vi.getTimerCount(), 0);
+});

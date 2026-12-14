@@ -26,12 +26,13 @@ function restyle(button: HTMLElement, className: string, style: Partial<CSSStyle
 export class Controls {
   /** The capsule that holds the buttons; data-vot names its mode and keeps YouTube's own queries off it. */
   private group: HTMLElement | null = null;
-  private hideTimer: ReturnType<typeof setTimeout> | undefined;
+  private stopHide?: () => void;
 
   /** player(): the player element, when the page has one. */
   constructor(private readonly player: () => HTMLElement | null) {}
 
   mount(buttons: HTMLElement[]): void {
+    this.stopHide?.();
     const place = this.place();
     const group = this.own(place.mode);
     for (const b of buttons) {
@@ -91,6 +92,7 @@ export class Controls {
   }
 
   unmount(): void {
+    this.stopHide?.();
     if (this.group) this.group.remove();
   }
 
@@ -121,15 +123,14 @@ export class Controls {
   /** In the player the capsule shows for a few seconds after a touch or a move over the video (as YouTube's own
    *  controls do) and while one of our buttons or panels is in use; hidden it lets touches through to the video. */
   private autoHide(player: HTMLElement): void {
-    if (player.dataset.votHide) return;
-    player.dataset.votHide = '1';
+    let timer: ReturnType<typeof setTimeout>;
     const show = (): void => {
       const g = this.group;
       if (!g || g.dataset.vot !== 'overlay') return;
       g.style.opacity = '1';
       g.style.pointerEvents = '';
-      clearTimeout(this.hideTimer);
-      this.hideTimer = setTimeout(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
         if (g.matches(':hover') || g.contains(document.activeElement)) return show();
         g.style.opacity = '0';
         g.style.pointerEvents = 'none';
@@ -141,7 +142,13 @@ export class Controls {
       const b = player.getBoundingClientRect();
       if (t && t.clientX >= b.left && t.clientX <= b.right && t.clientY >= b.top && t.clientY <= b.bottom) show();
     };
-    for (const ev of ['pointerdown', 'pointermove', 'touchstart']) {
+    const events = ['pointerdown', 'pointermove', 'touchstart'];
+    this.stopHide = () => {
+      clearTimeout(timer);
+      for (const ev of events) document.removeEventListener(ev, near, true);
+      this.stopHide = undefined;
+    };
+    for (const ev of events) {
       document.addEventListener(ev, near, { capture: true, passive: true });
     }
     show();
