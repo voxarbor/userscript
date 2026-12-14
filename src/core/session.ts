@@ -307,6 +307,7 @@ export class VoiceoverSession {
       this.parked = { url: s.url, voice: s.mode, token: s.token, key: s.key, status: s.status, progress: s.progress,
         segs: s.segs, list: s.list, bufs: s.bufs, until: Date.now() + PARK_MS };
       // then free the decoded audio
+      clearTimeout(this.expiry); // a video parked before: its timer must not drop this one
       this.expiry = setTimeout(() => { this.parked = null; }, PARK_MS);
     }
     s.video.volume = s.base;
