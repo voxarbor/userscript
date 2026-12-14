@@ -1,5 +1,5 @@
 // Builds dist/voxarbor.user.js: the userscript header (src/meta.ts) above one strict-mode closure with
-// everything src/main.ts pulls in. Not minified: the file the server serves stays reviewable.
+// everything src/main.ts pulls in. Keep names and formatting: the file the server serves stays reviewable.
 import { Buffer } from 'node:buffer';
 import { statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -19,7 +19,7 @@ await build({
   entryPoints: ['src/main.ts'],
   outfile: out,
   format: 'iife',
-  minify: false,
+  minifySyntax: true,
   legalComments: 'none',
   banner: { js: header + '\n' },
 });
