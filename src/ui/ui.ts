@@ -21,10 +21,10 @@ export class Ui {
 
   constructor(private readonly host: UiHost) {
     const voices = (): Promise<Voice[]> => this.voices();
-    const controls = (): HTMLElement[] => videoControls(host, voices, () => {
+    const controls = (panel: QuickPanel | SettingsWindow): HTMLElement[] => videoControls(host, voices, () => {
       this.quick.close();
       this.settings.open('voices');
-    });
+    }, panel);
     this.quick = new QuickPanel(host.site, controls, () => this.buttons()[1]);
     this.previews = new Previews(host);
     this.settings = new SettingsWindow(host, voices, controls, this.previews);
@@ -53,6 +53,11 @@ export class Ui {
   /** What the voice-over does now, on the switch: its colour, and text as its tooltip. */
   setState(state: SessionState, text?: string): void {
     if (this.made) showState(this.made.main, state, text);
+  }
+
+  refreshVoice(): void {
+    this.quick.refreshVoice?.();
+    this.settings.refreshVoice?.();
   }
 
   openSettings(): void {

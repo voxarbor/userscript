@@ -110,3 +110,22 @@ test('№33 · обробник 401 не стирає підключення, з
   await vi.advanceTimersByTimeAsync(2);
   assert.equal(new SettingsStore((await scriptManager())!).current.token, 'new');
 });
+
+test('picking a model before playback switches once on the next start', async () => {
+  const p = await page();
+  const button = (text: string) => p.doc.body.all('button').find((b) => b.textContent === text)!;
+  p.doc.body.all('button').find((b) => b.dataset.vot === 'main')!.fire('contextmenu');
+  button('Голоси').fire('click');
+  p.answer(p.sent[0]!, [{ id: 'even', label: 'Even · FireRedTTS3', model: 'fireredtts3', name: 'Even' }]);
+  await vi.advanceTimersByTimeAsync(1);
+  button('Even').fire('click');
+  button('✕').fire('click');
+  p.toggle();
+  await vi.advanceTimersByTimeAsync(1);
+  assert.deepEqual(p.open().map((r) => JSON.parse(r.data!).switch), [true]);
+  assert.equal(JSON.parse(p.open()[0]!.data!).voice, 'even');
+  p.toggle();
+  p.toggle();
+  await vi.advanceTimersByTimeAsync(1);
+  assert.deepEqual(p.open().map((r) => JSON.parse(r.data!).switch), [true, false]);
+});

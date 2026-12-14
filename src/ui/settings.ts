@@ -15,6 +15,7 @@ type TabId = 'main' | 'voices' | 'speakers';
 const TABS: [TabId, string][] = [['main', 'Основні'], ['voices', 'Голоси'], ['speakers', 'Мовці']];
 
 export class SettingsWindow {
+  refreshVoice?: () => void;
   private win: { show: (tab: TabId) => Promise<void>; close: () => void } | null = null;
   private signing = false; // «Підключити» waits for the site: one sign-in at a time, whether the window stays open or not
   private signNote: string | null = null; // what the sign-in says now (its code, or why it failed); null: nothing
@@ -25,7 +26,7 @@ export class SettingsWindow {
   constructor(
     private readonly host: UiHost,
     private readonly voices: () => Promise<Voice[]>,
-    private readonly videoControls: () => HTMLElement[],
+    private readonly videoControls: (panel: SettingsWindow) => HTMLElement[],
     private readonly previews: Previews,
   ) {}
 
@@ -38,6 +39,7 @@ export class SettingsWindow {
     let shown = 0; // grows with every tab shown: a tab that loads slowly does not replace the one opened after it
     const show = async (id: TabId): Promise<void> => {
       const turn = ++shown;
+      this.refreshVoice = undefined;
       for (const [tab, b] of buttons) {
         b.style.background = tab === id ? '#f1f1f1' : 'none';
         b.style.color = tab === id ? '#0f0f0f' : '#fff';
@@ -47,6 +49,7 @@ export class SettingsWindow {
       body.replaceChildren(note('Завантаження…'));
       try {
         const [list, voiced] = await Promise.all([this.voices(), this.videoVoices()]);
+        if (turn !== shown || this.win?.show !== show) return;
         const made = await (id === 'voices' ? this.voicesTab(list, voiced) : this.speakersTab(list, voiced));
         if (turn === shown) body.replaceChildren(...made);
       } catch (e) {
@@ -81,6 +84,7 @@ export class SettingsWindow {
   close(): void {
     if (this.win) this.win.close();
     this.win = null;
+    this.refreshVoice = undefined;
     this.previews.stopClip();
     this.previews.stopOriginal();
   }
@@ -95,7 +99,7 @@ export class SettingsWindow {
   private mainTab(): HTMLElement[] {
     const connection = (this.connection = el('div'));
     this.showConnection(connection);
-    return [heading('Підключення'), connection, heading('Відео'), el('div', { style: 'max-width:420px' }, ...this.videoControls()),
+    return [heading('Підключення'), connection, heading('Відео'), el('div', { style: 'max-width:420px' }, ...this.videoControls(this)),
       heading('Діагностика'), ...this.diagnostics()];
   }
 
@@ -183,13 +187,20 @@ export class SettingsWindow {
         host.onVoicesChanged(); // the server re-voices the first speaker of that gender
       }));
     const shown: [Voice, HTMLElement][] = []; // [voice, card] for restyling when the choice changes
+    let selected = host.videoVoice() || settings.voice;
     const look = (v: Voice, c: HTMLElement): void => {
-      const current = v.id === (settings.voice || host.videoVoice()); // none chosen: the one the server voices the video in
+      const current = v.id === selected;
       const ring = current ? '0 0 0 2px #f1f1f1' : voicedMark(voiced, v.id) ? '0 0 0 1px #4e4' : 'none';
       c.style.boxShadow = ring.replace(/^0/, 'inset 0');
       c.style.background = current ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.06)';
       (c.firstChild as HTMLElement).ariaPressed = String(current);
     };
+    const select = (id: string): void => {
+      if (selected === id) return;
+      selected = id;
+      for (const [v, c] of shown) look(v, c);
+    };
+    this.refreshVoice = () => select(host.videoVoice() || settings.voice);
     const cards = (items: Voice[]): HTMLElement => grid(220, items.map((v) => {
       const mark = voicedMark(voiced, v.id);
       const name = v.model ? voiceLabel(v).split(' · ')[0]! : voiceLabel(v);
@@ -200,11 +211,11 @@ export class SettingsWindow {
           'white-space:nowrap;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer' }),
         mark ? el('span', { textContent: mark.trim(), style: 'color:#8f8;font-size:13px' }) : '', play);
       c.addEventListener('click', (e) => {
-        if ((e.target as Element).closest('button') === play || v.id === settings.voice) return; // ▶ only plays the sample
+        if ((e.target as Element).closest('button') === play || (v.id === selected && v.id === settings.voice)) return; // ▶ only plays the sample
         settings.voice = v.id;
         host.store.save();
-        host.onVoicesChanged();
-        for (const [x, y] of shown) look(x, y);
+        host.onVoicesChanged(true);
+        select(v.id);
       });
       shown.push([v, c]);
       look(v, c);

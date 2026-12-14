@@ -139,6 +139,7 @@ function page(over: Partial<Settings> = {}) {
       told.push('toast: ' + message);
       if (action) offers.push(action);
     },
+    refreshVoice: () => {},
     voiceName: async (id) => 'name of ' + id,
     openSettings: () => told.push('settings'),
     note: (what) => notes.push(what),
@@ -451,7 +452,7 @@ test.each(['перемотування', 'зміна голосу'])('№15 · %
     p.video.fire('seeking');
   } else {
     p.settings.voice = 'anna';
-    p.session.voicesChanged();
+    p.session.voicesChanged(true);
   }
   await p.frame(p.video.currentTime);
   assert.equal(p.video.paused, true);
@@ -492,7 +493,7 @@ test('another voice or speakers\' mode goes to the server in a new POST and the 
 
   p.asked.length = 0;
   Object.assign(p.settings, { voice: 'anna', mode: 'two', leadFemale: 'anna' });
-  p.session.voicesChanged();
+  p.session.voicesChanged(true);
   await p.pass(0);
   assert.deepEqual(p.asked, [
     `POST {"url":"${VIDEO_A}","voice":"anna","mode":"two","lead_female":"anna","page_support":true,"switch":true,"from":0}`,
@@ -537,14 +538,14 @@ test('audit 8 · a lead voice not chosen is left out of the POST (the server\'s 
 
   p.asked.length = 0;
   p.settings.voice = 'taras';
-  p.session.voicesChanged();
+  p.session.voicesChanged(true);
   await p.pass(0);
   assert.deepEqual(['lead_male' in post(), 'lead_female' in post()], [false, false]); // nothing more to clear
 });
 
 test('a voice taken for this video alone voices it by itself; a choice in the settings takes over', async () => {
   const p = page({ voice: 'taras', mode: 'two', leadFemale: 'olena' });
-  p.session.start('anna');
+  p.session.start('anna', true);
   await p.pass(0);
   const alone = `POST {"url":"${VIDEO_A}","voice":"anna","mode":"one","page_support":true,"switch":true,"from":0}`;
   assert.deepEqual(p.asked, [alone, 'GET k1 from 0']);
@@ -564,7 +565,7 @@ test('a voice taken for this video alone voices it by itself; a choice in the se
   p.session.start('anna');
   await p.pass(0);
   p.asked.length = 0;
-  p.session.voicesChanged(); // the viewer chose in the settings: a switch
+  p.session.voicesChanged(true); // the viewer chose in the settings: a switch
   await p.pass(0);
   assert.deepEqual(p.asked, [own.replace('"switch":false', '"switch":true'), 'GET k1 from 0']);
 });
@@ -576,7 +577,7 @@ test('audio of the voice before, arriving after the change, is not played', asyn
   p.session.start();
   await p.pass(0);
   p.settings.voice = 'anna';
-  p.session.voicesChanged();
+  p.session.voicesChanged(true);
   await p.pass(0);
   await p.deliver(); // the old voice's
   await p.frame(1);
@@ -593,7 +594,7 @@ test('a change of voices silences at once what the voice before has started or s
   const old = p.sounds();
   assert.ok(old.length >= 1);
   p.settings.voice = 'anna';
-  p.session.voicesChanged();
+  p.session.voicesChanged(true);
   assert.ok(old.every((x) => x.stopped), 'the old voice must not go on after the change');
 });
 
@@ -1194,7 +1195,7 @@ test('another voice chosen in the middle of a phrase: the phrase goes on in the 
   await p.frame(10);
   assert.equal(p.sounds().length, 1);
   p.settings.voice = 'anna';
-  p.session.voicesChanged();
+  p.session.voicesChanged(true);
   assert.equal(p.sounds()[0]!.stopped, 'now');
   await p.pass(0); // opened anew with the new voice: its phrases and their audio come
   assert.equal(p.video.paused, false); // no holding back in the middle of the watching
@@ -1384,7 +1385,7 @@ test('full audit u4 · a seek or a change of voices while the video waits for th
   await p.deliverWindow();
 
   p.settings.voice = 'anna';
-  p.session.voicesChanged();
+  p.session.voicesChanged(true);
   p.video.fire('timeupdate');
   await p.pass(0);
   assert.equal(p.video.paused, true);
@@ -1451,7 +1452,7 @@ test('a voice change during opening skips the obsolete window request', async ()
   p.session.start();
   await p.pass(0);
   p.settings.voice = 'anna';
-  p.session.voicesChanged();
+  p.session.voicesChanged(true);
   await p.deliverOpen();
   await p.pass(1);
   assert.match(p.asked[1]!, /^POST .*"voice":"anna"/);
@@ -1511,4 +1512,31 @@ test('a video already paused at start shows the first window reason', async () =
   p.session.start();
   await p.pass(0);
   assert.equal(p.told.at(-1), 'busy: Голос «Even» зараз недоступний');
+});
+
+test('only an explicit voice choice sends a stored voice with switch', async () => {
+  const p = page({ voice: 'Speaker_84' });
+  p.server.voice = 'even';
+  const post = () => JSON.parse(p.asked.filter((a) => a.startsWith('POST')).at(-1)!.slice(5));
+  p.session.start();
+  await p.pass(0);
+  assert.deepEqual([post().switch, p.session.voice], [false, 'even']);
+  p.settings.mode = 'two';
+  p.session.voicesChanged();
+  await p.pass(0);
+  assert.deepEqual([post().mode, post().switch, 'voice' in post()], ['two', true, false]);
+  for (const id of ['Speaker_84', 'even']) {
+    p.asked.length = 0;
+    p.settings.voice = id;
+    p.session.voicesChanged(true);
+    await p.pass(0);
+    assert.deepEqual([post().switch, post().voice, p.session.voice], [true, id, id]);
+  }
+});
+
+test('a remembered ready voice is not a new switch request', async () => {
+  const p = page();
+  p.session.start('Speaker_84');
+  await p.pass(0);
+  assert.equal(JSON.parse(p.asked[0]!.slice(5)).switch, false);
 });

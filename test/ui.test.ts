@@ -866,3 +866,33 @@ test('model voices follow the gender groups, grouped by model id with short card
   body.all('button').find((b) => b.textContent === 'Even')!.fire('click');
   assert.equal(settings.voice, 'even');
 });
+
+test('open settings follow the server voice and allow choosing the stored Holos voice again', async () => {
+  let current: string | null = null;
+  let explicit = false;
+  const { h, ui, tune, layers, settings, tabs } = page({
+    videoVoice: () => current,
+    onVoicesChanged: (picked) => { explicit = !!picked; },
+  });
+  settings.voice = 'borys';
+  h.api.voices = async () => [...VOICES, { ...voice('even', null, 'Even · FireRedTTS3'), model: 'fireredtts3' }];
+  tune.fire('click');
+  current = 'even';
+  ui.refreshVoice();
+  await settle();
+  const button = (text: string) => layers()[0]!.all('button').find((b) => b.textContent === text)!;
+  assert.equal(button('ГолосEven · FireRedTTS3›').title, 'Even · FireRedTTS3');
+  button('ГолосEven · FireRedTTS3›').fire('click');
+  await settle();
+  assert.deepEqual([button('Even').ariaPressed, button('Борис').ariaPressed], ['true', 'false']);
+  current = 'anna';
+  ui.refreshVoice();
+  assert.deepEqual([button('Even').ariaPressed, button('Анна').ariaPressed], ['false', 'true']);
+  button('Борис').fire('click');
+  assert.equal(explicit, true);
+  ui.refreshVoice(); // the server kept the voice
+  assert.equal(button('Анна').ariaPressed, 'true');
+  tabs()[0]!.fire('click');
+  await settle();
+  assert.equal(button('ГолосАнна›').title, 'Анна');
+});

@@ -21,10 +21,12 @@ const TAKEN_MAX = 300;
 function wire(adapter: SiteAdapter, platform: Platform & { reload(): Promise<void> }, store: SettingsStore, journal: Journal): void {
   const S = store.current; // one object for the page's life: the UI changes it in place
   const server = new ServerApi((request) => platform.request(request), () => ({ server: SERVER, token: S.token }), (line) => journal.mark(line));
+  let pendingVoice: string | null = null; // picked on this video before the voice-over was turned on
   let unmount: (() => void) | null = null; // takes the buttons out of the page
 
   // The voice-over on again with the connection as it is now (another token, or none).
   const reconnect = (): void => {
+    pendingVoice = null;
     const wasOn = session.on;
     session.stop(false);
     if (looking !== null) {
@@ -46,6 +48,7 @@ function wire(adapter: SiteAdapter, platform: Platform & { reload(): Promise<voi
     site: adapter,
     setState: (state, text) => ui.setState(state, text),
     toast,
+    refreshVoice: () => ui.refreshVoice(),
     voiceName: async (id: string): Promise<string> => (await ui.voices().catch((): Voice[] => [])).find((v) => v.id === id)?.label || id,
     openSettings: () => ui.openSettings(),
     note: (what) => journal.mark(what),
@@ -79,10 +82,11 @@ function wire(adapter: SiteAdapter, platform: Platform & { reload(): Promise<voi
     onToggle: () => (session.on ? session.stop() : startChecked()),
     onVoiceVolume: () => session.voiceVolumeChanged(),
     onOriginal: (on) => session.original(on),
-    onVoicesChanged() {
+    onVoicesChanged(pickedVoice) {
       const url = adapter.getVideoUrl();
-      if (session.on && url) take(url, ''); // chosen in the settings while it plays: this video is voiced so too
-      session.voicesChanged();
+      if (url && (session.on || pickedVoice)) take(url, '');
+      if (url && pickedVoice && !session.on) pendingVoice = S.voice;
+      session.voicesChanged(pickedVoice);
     },
     openTab: (url) => platform.openTab(url),
     copy: (text) => platform.copy(text),
@@ -151,12 +155,15 @@ function wire(adapter: SiteAdapter, platform: Platform & { reload(): Promise<voi
     if (session.on) return;
     ui.setState('idle');
     if (adapter.getVideoUrl() !== url) return; // the viewer went on meanwhile
+    const picked = pendingVoice === S.voice;
+    pendingVoice = null;
+    if (picked) return session.start(null, true);
     if (!offer.ready.length) return session.start(before || null);
     journal.mark(`ready in other voices (${offer.ready.map((v) => v.voice).join(', ')}): the viewer is asked`);
     readyQuestion.ask(offer, (voice) => {
       if (adapter.getVideoUrl() !== url) return;
       take(url, voice);
-      session.start(voice || null, voice === '');
+      session.start(voice || null, true);
     });
   }
 
@@ -166,6 +173,7 @@ function wire(adapter: SiteAdapter, platform: Platform & { reload(): Promise<voi
     const url = adapter.getVideoUrl();
     if (url && url === lastUrl) return; // the same video (a link to another moment of it): nothing to drop
     lastUrl = url;
+    pendingVoice = null;
     journal.mark(`navigation: ${location.href}`);
     asking++;
     looking = null;

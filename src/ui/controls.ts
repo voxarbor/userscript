@@ -30,7 +30,8 @@ function voiceRow(onClick: () => void): { row: HTMLButtonElement; name: (text: s
 /** Video settings shared by the quick panel and the settings window; every control applies live (the session
  *  reads the settings every frame; unchecking waitForVoice also resumes a held video).
  *  voices(): every voice of the server. openVoices(): shows the «Голоси» tab. */
-export function videoControls(host: UiHost, voices: () => Promise<Voice[]>, openVoices: () => void): HTMLElement[] {
+export function videoControls(host: UiHost, voices: () => Promise<Voice[]>, openVoices: () => void,
+  panel?: { refreshVoice?: () => void }): HTMLElement[] {
   const settings = host.store.current;
   const slider = (key: 'origVolume' | 'voiceVolume', label: string): HTMLElement => {
     const out = el('span', { textContent: Math.round(settings[key] * 100) + '%', style: 'float:right;opacity:.8' });
@@ -46,13 +47,20 @@ export function videoControls(host: UiHost, voices: () => Promise<Voice[]>, open
   };
   // The voice is chosen on the «Голоси» tab (cards with samples); here only its name, which opens that tab.
   const voice = voiceRow(openVoices);
-  // none chosen: the voice the server voices the video in, once it has said it
-  const shown = settings.voice || host.videoVoice();
-  voice.name(shown ? '…' : 'типовий голос сервера');
-  if (shown) voices().then((list) => {
-    const v = list.find((x) => x.id === shown);
-    voice.name(v ? voiceLabel(v) : 'Голос недоступний');
-  }, () => voice.name('Не вдалося завантажити голос'));
+  const current = () => host.videoVoice() || settings.voice;
+  const refresh = (): void => {
+    const shown = current();
+    voice.name(shown ? '…' : 'типовий голос сервера');
+    if (shown) voices().then((list) => {
+      if (shown !== current()) return;
+      const v = list.find((x) => x.id === shown);
+      voice.name(v ? voiceLabel(v) : 'Голос недоступний');
+    }, () => {
+      if (shown === current()) voice.name('Не вдалося завантажити голос');
+    });
+  };
+  if (panel) panel.refreshVoice = refresh;
+  refresh();
   const toggle = (key: 'duckAlways' | 'waitForVoice', label: string): HTMLElement => {
     const i = el('input', { type: 'checkbox', checked: settings[key] });
     i.style.cssText = 'margin:0 8px 0 0;accent-color:#f33;vertical-align:middle;width:16px;height:16px';

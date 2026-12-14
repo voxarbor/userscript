@@ -85,23 +85,24 @@ export class Poller {
       let openingText: string | null = null;
       let got = false; // the phrases came with the opening
       if (!s.key || s.mode !== mode || s.wantSwitch) {
-        const change = !!s.key || !!s.only || s.wantSwitch;
+        const change = !!s.key || s.wantSwitch;
         if (change) s.skipUntil = null;
         const gen = s.gen;
         const round = s.voices;
         s.toldPaused = s.video.paused && !s.held;
-        const { from, answer } = this.open(s.url, s.video, voices, change, s.held, s.mode);
+        // A speaker or mode change must not switch the viewer back to a stored Holos voice.
+        const requested = change && !s.wantSwitch ? { ...voices, voice: '' } : voices;
+        const { from, answer } = this.open(s.url, s.video, requested, change, s.held, s.mode);
         const r = await answer;
         if (s.stopped) return; // switched off meanwhile: nothing more is asked or collected for it
         if (this.host.site.getVideoUrl() !== s.url) return this.stop();
-        s.wantSwitch = false;
         s.mode = mode;
         s.key = r.video_key;
         if (round !== s.voices || mode !== modeOf(voicesOf(s, S))) {
           s.busy = s.again = false;
           return this.kick(s, 0);
         }
-        s.videoVoice = r.voice ?? null;
+        s.wantSwitch = false;
         if (r.page_needed) this.sendPage(s);
         openingText = said(r.status_text);
         s.status = r.status;
@@ -114,7 +115,7 @@ export class Poller {
         s.keep = !!r.voice_kept;
         if (r.status === 'error') throw fatal(r.error);
         if (r.status === null && s.refused) throw fatal(s.refused); // nothing to read, and nothing is made for them
-        this.offer(s);
+        this.offer(s, r.voice);
         if (r.window) {
           s.lastGet = Date.now();
           this.take(s, r.window, from, gen); // the opening's window is as long as a segments one (the server's OPEN_WINDOW)
@@ -213,9 +214,7 @@ export class Poller {
     s.error = said(r.error); // with a non-error status: a transient local-ai problem, shown but not fatal
     s.refused = said(r.refused);
     s.statusText = said(r.status_text);
-    if (r.voice && r.voice !== s.videoVoice) s.skipUntil = null;
-    s.videoVoice = r.voice ?? s.videoVoice;
-    this.offer(s);
+    this.offer(s, r.voice);
     s.voicedUntil = r.voiced_until;
     if (r.page_needed) this.sendPage(s);
     for (const seg of r.segments || []) {
@@ -250,7 +249,12 @@ export class Poller {
 
   /** The video is voiced in another voice than the person's (someone chose it, for everybody): they hear it as
    *  it is and are offered, once a run, to voice it in theirs (a switch, for everybody). */
-  private offer(s: Run): void {
+  private offer(s: Run, voice?: string | null): void {
+    if (voice && voice !== s.videoVoice) {
+      s.skipUntil = null;
+      s.videoVoice = voice;
+      this.host.refreshVoice();
+    }
     const want = voicesOf(s, this.host.settings).voice;
     const now = s.videoVoice;
     if (s.offered || !now || !want || now === want || s.refused || s.keep || s.stopped) return;

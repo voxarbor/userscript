@@ -4,13 +4,14 @@ import { el, overPage, shield } from './dom';
 import { PANEL_CSS } from './styles';
 
 export class QuickPanel {
+  refreshVoice?: () => void;
   private panel: HTMLElement | null = null;
 
   /** controls(): the panel's content, built at every opening. opener(): the button that opens the panel, so a
    *  press on it does not count as a press outside. */
   constructor(
     private readonly site: Pick<SiteAdapter, 'getPlayer' | 'panelAtTop'>,
-    private readonly controls: () => HTMLElement[],
+    private readonly controls: (panel: QuickPanel) => HTMLElement[],
     private readonly opener: () => HTMLElement,
   ) {}
 
@@ -21,12 +22,13 @@ export class QuickPanel {
   close(): void {
     if (this.panel) this.panel.remove();
     this.panel = null;
+    this.refreshVoice = undefined;
     document.removeEventListener('pointerdown', this.outside, true);
     document.removeEventListener('keydown', this.esc, true);
   }
 
   private open(): void {
-    const panel = (this.panel = el('div', {}, ...this.controls()));
+    const panel = (this.panel = el('div', {}, ...this.controls(this)));
     let player = this.site.getPlayer();
     // a phone's portrait player is too low: a sheet at the bottom instead, 12 px from both edges of what is seen
     // (not a width in vw: that counts a scrollbar in)

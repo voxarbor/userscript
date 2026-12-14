@@ -25,6 +25,7 @@ export interface SessionHost {
   toast(message: string, action?: ToastAction): void;
   /** The name of a voice to show, by its id (the id itself when it is not known). */
   voiceName(id: string): Promise<string>;
+  refreshVoice(): void;
   /** The connection cannot be used as it is set: the user gets the settings. */
   openSettings(): void;
   /** A line for the diagnostic journal. */
@@ -199,7 +200,7 @@ export class VoiceoverSession {
     return !!s && (this.host.site.getVideoUrl() !== s.url || !s.video.isConnected || this.host.site.getVideo() !== s.video);
   }
 
-  /** only picks a voice for this video alone. switchVoice explicitly revoices in the settings' voices. */
+  /** only picks a voice for this video alone. switchVoice marks an explicit choice, not a remembered one. */
   start(only: string | null = null, switchVoice = false): void {
     this.stop(); // never two runs at once: the one before would go on sounding with nobody to stop it
     const { settings: S, site } = this.host;
@@ -298,6 +299,7 @@ export class VoiceoverSession {
     if (!s) return;
     const lost = this.lostVideo;
     this.run = null;
+    if (s.videoVoice) this.host.refreshVoice();
     s.stopped = true;
     clearTimeout(s.timer);
     clearTimeout(s.prepTimer);
@@ -338,10 +340,15 @@ export class VoiceoverSession {
 
   /** New voice while playing: drop unplayed buffers, re-POST with the voice (poll) and refetch the window. The
    *  viewer chose in the settings, so a voice taken for this video alone no longer holds. */
-  voicesChanged(): void {
+  voicesChanged(pickedVoice = false): void {
     const s = this.run;
     if (!s) return;
     s.only = null;
+    if (pickedVoice) {
+      s.wantSwitch = true;
+      s.videoVoice = null;
+      this.host.refreshVoice();
+    }
     s.voices++;
     s.voicedUntil = null;
     s.skipUntil = null;
