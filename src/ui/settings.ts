@@ -4,7 +4,7 @@
 import type { VideoVoices, Voice } from '../api/client';
 import { deviceName, signIn } from '../core/signin';
 import { el, modal, shield } from './dom';
-import { fmtDur, groupVoices, voicedMark } from './format';
+import { fmtDur, groupVoices, voiceLabel, voicedMark } from './format';
 import type { UiHost } from './host';
 import type { Previews } from './preview';
 import { PANEL_CSS } from './styles';
@@ -192,10 +192,11 @@ export class SettingsWindow {
     };
     const cards = (items: Voice[]): HTMLElement => grid(220, items.map((v) => {
       const mark = voicedMark(voiced, v.id);
+      const name = voiceLabel(v);
       const play = playBtn('Зразок голосу', () => this.previews.playClip(v.sample));
       // the name is a button, so the keyboard picks a voice too; the whole card takes the click as before
       const c = card('cursor:pointer',
-        el('button', { type: 'button', textContent: v.label, title: v.label, style: 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;' +
+        el('button', { type: 'button', textContent: name, title: name, style: 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;' +
           'white-space:nowrap;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer' }),
         mark ? el('span', { textContent: mark.trim(), style: 'color:#8f8;font-size:13px' }) : '', play);
       c.addEventListener('click', (e) => {

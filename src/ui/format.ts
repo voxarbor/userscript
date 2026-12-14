@@ -1,5 +1,11 @@
 // Small pure helpers of the voices window and the status text.
 
+import type { Voice as ServerVoice } from '../api/client';
+
+export function voiceLabel(v: ServerVoice): string {
+  return v.label && v.label !== v.id ? v.label : v.name || v.id;
+}
+
 export interface Voice {
   id: string;
   gender?: string | null;

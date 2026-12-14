@@ -168,7 +168,7 @@ test('the voice row names the voice (by its label once the voices are known) and
   settings.voice = 'anna';
   let opened = 0;
   const row = fake(videoControls(h, async () => VOICES, () => opened++)[2]);
-  assert.deepEqual([row.textContent, row.title], ['Голосanna›', 'anna']);
+  assert.deepEqual([row.textContent, row.title], ['Голос…›', '…']);
   await settle();
   assert.deepEqual([row.textContent, row.title], ['ГолосАнна›', 'Анна']); // the tooltip has the whole name
   // one line: the name gives way and is cut with «…», the word «Голос» and the chevron keep their place
@@ -176,6 +176,20 @@ test('the voice row names the voice (by its label once the voices are known) and
   assert.deepEqual([row.children[0]!, row.children[2]!].map((c) => /flex:none/.test(c.style.cssText!)), [true, true]);
   assert.equal(row.fire('click').stopped, true); // the player must not take the click
   assert.equal(opened, 1);
+});
+
+test('the voice row uses the card label or human name, never a loading id', async () => {
+  installDom();
+  for (const id of ['Speaker_84', 'catalog', 'custom:42']) {
+    const { h, settings } = host();
+    settings.voice = id;
+    const label = id === 'catalog' ? 'Назар (UA)' : id;
+    const row = fake(videoControls(h, async () => [{ ...voice(id, null, label), name: 'Назар' }], () => {})[2]);
+    assert.ok(!row.textContent.includes(id));
+    await settle();
+    const name = id === 'catalog' ? label : 'Назар';
+    assert.deepEqual([row.textContent, row.title], ['Голос' + name + '›', name]);
+  }
 });
 
 test('audit 8 · with no voice chosen the voice row names the voice the server voices the video in, else «типовий голос сервера»', async () => {

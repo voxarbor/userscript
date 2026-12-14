@@ -2,6 +2,7 @@
 import type { Voice } from '../api/client';
 import type { Settings } from '../settings/store';
 import { el } from './dom';
+import { voiceLabel } from './format';
 import type { UiHost } from './host';
 import { FIELD_CSS } from './styles';
 
@@ -47,11 +48,11 @@ export function videoControls(host: UiHost, voices: () => Promise<Voice[]>, open
   const voice = voiceRow(openVoices);
   // none chosen: the voice the server voices the video in, once it has said it
   const shown = settings.voice || host.videoVoice();
-  voice.name(shown || 'типовий голос сервера');
-  voices().then((list) => {
+  voice.name(shown ? '…' : 'типовий голос сервера');
+  if (shown) voices().then((list) => {
     const v = list.find((x) => x.id === shown);
-    if (v) voice.name(v.label);
-  }, () => {});
+    voice.name(v ? voiceLabel(v) : 'Голос недоступний');
+  }, () => voice.name('Не вдалося завантажити голос'));
   const toggle = (key: 'duckAlways' | 'waitForVoice', label: string): HTMLElement => {
     const i = el('input', { type: 'checkbox', checked: settings[key] });
     i.style.cssText = 'margin:0 8px 0 0;accent-color:#f33;vertical-align:middle;width:16px;height:16px';
