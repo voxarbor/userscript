@@ -192,7 +192,7 @@ export class SettingsWindow {
     };
     const cards = (items: Voice[]): HTMLElement => grid(220, items.map((v) => {
       const mark = voicedMark(voiced, v.id);
-      const name = voiceLabel(v);
+      const name = v.model ? voiceLabel(v).split(' · ')[0]! : voiceLabel(v);
       const play = playBtn('Зразок голосу', () => this.previews.playClip(v.sample));
       // the name is a button, so the keyboard picks a voice too; the whole card takes the click as before
       const c = card('cursor:pointer',
@@ -211,9 +211,16 @@ export class SettingsWindow {
       return c;
     }));
     const section = (title: string, items: Voice[]): HTMLElement[] => (items.length ? [heading(title), cards(items)] : []);
-    const g = groupVoices(list);
+    const models = new Map<string, Voice[]>();
+    const g = groupVoices(list.filter((v) => !v.model));
+    for (const v of list) {
+      if (!v.model) continue;
+      if (!models.has(v.model)) models.set(v.model, []);
+      models.get(v.model)!.push(v);
+    }
     return [note('Натисніть на голос, щоб озвучувати ним; ▶ — зразок. Зеленим позначено голоси, якими це відео вже озвучено: перемикання на них миттєве.'),
       ...section('Чоловічі', g.male), ...section('Жіночі', g.female), ...section('Інші', g.other),
+      ...[...models].flatMap(([id, items]) => section(items[0]!.label.split(' · ')[1] || id, items)),
       heading('Головний голос для кожної статі'),
       note('Діє, коли на вкладці «Основні» в «Голоси мовців» обрано два голоси або свій голос кожному мовцю. ' +
         'Два голоси: усі чоловіки звучать чоловічим, усі жінки жіночим. Кожен мовець свій: цей голос отримує перший мовець своєї статі, інші — свої.'),

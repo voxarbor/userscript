@@ -847,3 +847,22 @@ test('full audit 94 · a window of the script is a named modal dialog: the focus
   ui.closeSettings();
   assert.equal(doc.activeElement, main);
 });
+
+test('model voices follow the gender groups, grouped by model id with short card names', async () => {
+  const { h, ui, layers, tabs, settings } = page();
+  h.api.voices = async () => [
+    { ...voice('even', 'male', 'Even · FireRedTTS3'), model: 'fireredtts3' },
+    { ...VOICES[0]!, model: null }, ...VOICES.slice(1),
+    { ...voice('echo', null, 'Echo'), model: 'other' },
+    { ...voice('lana', 'female', 'Lana · FireRedTTS3'), model: 'fireredtts3' },
+  ];
+  ui.openSettings();
+  tabs()[1]!.fire('click');
+  await settle();
+  const body = layers()[0]!.children[1]!;
+  assert.deepEqual(texts(body.children).slice(1, 11), [
+    'Чоловічі', 'Борис▶', 'Жіночі', 'Анна▶', 'Інші', 'Робот▶', 'FireRedTTS3', 'Even▶Lana▶', 'other', 'Echo▶',
+  ]);
+  body.all('button').find((b) => b.textContent === 'Even')!.fire('click');
+  assert.equal(settings.voice, 'even');
+});
