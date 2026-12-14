@@ -61,6 +61,8 @@ function page(over: Partial<Settings> = {}) {
   const server = {
     status: 'ready' as string | null,
     progress: 1,
+    statusText: null as string | null,
+    openingText: null as string | null,
     error: null as string | null,
     refused: null as string | null,
     voicedUntil: 0,
@@ -93,7 +95,7 @@ function page(over: Partial<Settings> = {}) {
   const heldOpens: (() => void)[] = [];
   /** The journal's lines. */
   const notes: string[] = [];
-  const window = () => ({ status: server.status, progress: server.progress, error: server.error, refused: server.refused,
+  const window = () => ({ status: server.status, status_text: server.statusText, progress: server.progress, error: server.error, refused: server.refused,
     voiced_until: server.voicedUntil, page_needed: server.pageNeeded, segments: server.phrases, voice: server.voice });
 
   const host: SessionHost = {
@@ -105,7 +107,7 @@ function page(over: Partial<Settings> = {}) {
         if (body.page && server.pageRefused) throw server.pageRefused;
         if (body.switch || !server.voice) server.voice = body.voice ?? null;
         if (server.slowOpen) await new Promise<void>((go) => heldOpens.push(go));
-        return { video_key: 'k1', status: server.status, error: server.error, page_needed: server.pageNeeded,
+        return { video_key: 'k1', status: server.status, status_text: server.openingText, error: server.error, page_needed: server.pageNeeded,
           duration: null, source_lang: null, refused: server.refused, voice: server.voice,
           ...(server.windows && body.from != null ? { window: window() } : {}) };
       },
@@ -1485,4 +1487,28 @@ test('navigation before the site event drops late openings and windows', async (
     assert.deepEqual(p.asked, []);
     assert.equal(p.session.on, false);
   }
+});
+
+test('a hold shows the server reason, follows changes and restores the fallback', async () => {
+  const p = page();
+  Object.assign(p.server, { status: 'voicing', windows: true, openingText: 'Модель FireRedTTS3 недоступна' });
+  p.session.start();
+  await p.frame(0);
+  assert.equal(p.video.paused, true);
+  assert.equal(p.told.at(-1), 'busy: Модель FireRedTTS3 недоступна');
+  p.server.statusText = 'Очікуємо\nвузол';
+  await p.pass(3000);
+  assert.equal(p.told.at(-1), 'busy: Очікуємо вузол');
+  p.server.statusText = null;
+  await p.pass(1000);
+  assert.equal(p.told.at(-1), 'busy: Чекаю озвучку…');
+});
+
+test('a video already paused at start shows the first window reason', async () => {
+  const p = page();
+  p.video.paused = true;
+  Object.assign(p.server, { status: 'voicing', statusText: 'Голос «Even» зараз недоступний' });
+  p.session.start();
+  await p.pass(0);
+  assert.equal(p.told.at(-1), 'busy: Голос «Even» зараз недоступний');
 });

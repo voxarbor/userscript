@@ -60,6 +60,9 @@ export class Run {
   refused: string | null = null;
   /** The server's words for the state of the video (status_text); null: the percentage is shown. */
   statusText: string | null = null;
+  get waitText(): string {
+    return this.statusText || 'Чекаю озвучку…';
+  }
   /** The server keeps the video's voice for this person (voice_kept): they are not offered to switch it. */
   keep = false;
   /** Why the voices asked for were not taken was told (once a run). */
@@ -281,7 +284,7 @@ export class VoiceoverSession {
     if (video.paused) {
       s.held = s.startHold = true;
       s.heldAt = Date.now();
-      this.host.setState('busy', 'Чекаю озвучку…');
+      this.host.setState('busy', s.waitText);
     }
   }
 

@@ -175,7 +175,7 @@ export class Playback {
       s.held = true;
       s.heldAt = Date.now();
       s.video.pause();
-      this.host.setState('busy', 'Чекаю озвучку…');
+      this.host.setState('busy', s.waitText);
       this.host.note(`hold: the video waits for the voice-over at ${t.toFixed(2)}, ${ahead.toFixed(1)} s are voiced ahead`);
     } else if (step) {
       if (typeof step === 'object') s.skipUntil = step.skipUntil;

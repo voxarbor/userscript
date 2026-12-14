@@ -81,6 +81,8 @@ export class Poller {
       // theirs; a change in the settings during the run, a voice taken for this video, or that offer switch it.
       const voices = voicesOf(s, S);
       const mode = modeOf(voices);
+      const previousText = s.statusText;
+      let openingText: string | null = null;
       let got = false; // the phrases came with the opening
       if (!s.key || s.mode !== mode || s.wantSwitch) {
         const change = !!s.key || !!s.only || s.wantSwitch;
@@ -101,6 +103,7 @@ export class Poller {
         }
         s.videoVoice = r.voice ?? null;
         if (r.page_needed) this.sendPage(s);
+        openingText = said(r.status_text);
         s.status = r.status;
         s.refused = said(r.refused);
         this.host.note(`opened: ${r.status ?? 'nothing to read'}, voice ${r.voice ?? '—'}` + (r.refused ? `, refused: ${r.refused}` : ''));
@@ -129,6 +132,8 @@ export class Poller {
       s.offline = false;
       s.downSince = null;
       s.downTries = 0;
+      s.statusText ??= openingText;
+      if (!s.stopped && s.held && !s.prep && previousText !== s.statusText) this.host.setState('busy', s.waitText);
       if (!s.stopped && !s.held) {
         // owner: the tooltip shows just how much of the video is prepared
         const pct = preparedPercent(s.status, s.progress);
