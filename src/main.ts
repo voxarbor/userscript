@@ -179,7 +179,7 @@ function wire(adapter: SiteAdapter, platform: Platform & { reload(): Promise<voi
   }
 
   function mount(): void {
-    if (!adapter.getVideoUrl()) {
+    if (!lastUrl) {
       ui.closeQuick();
       if (ui.removeButtons() && unmount) unmount();
       return;
@@ -193,6 +193,7 @@ function wire(adapter: SiteAdapter, platform: Platform & { reload(): Promise<voi
   function watch(): void {
     // a page that went to another video without telling (the site's event did not come) is noticed here
     if (adapter.getVideoUrl() !== lastUrl) return onNavigate();
+    if (!lastUrl) return;
     if (session.lostVideo) session.stop();
     mount();
   }

@@ -33,14 +33,18 @@ export function due<T extends Phrase>(
   length?: (seg: T) => number | undefined,
 ): T[] {
   if (!playing) return [];
-  return segments.filter((s, k) => {
-    if ((done && done.has(s.i)) || t < s.start - TOLERANCE) return false;
+  const ready: T[] = [];
+  for (let k = 0; k < segments.length; k++) {
+    const s = segments[k]!;
+    if (t < s.start - TOLERANCE) break;
+    if (done?.has(s.i)) continue;
     const len = length ? length(s) : s.end - s.start;
-    if (len == null) return false;
+    if (len == null) continue;
     const after = segments[k + 1];
     const left = Math.min(s.start + len, after ? after.start : Infinity) - Math.max(t, s.start);
-    return t <= s.start + LATE ? left > 0 : left >= MIN_REST;
-  });
+    if (t <= s.start + LATE ? left > 0 : left >= MIN_REST) ready.push(s);
+  }
+  return ready;
 }
 
 /** The first voiced phrase that can still be heard at t (segments sorted by start): one not begun yet, or one
@@ -125,9 +129,9 @@ interface Span {
 
 /** Duck the original from just before a voiced phrase until a bit after both it and its voice end, so the
  *  original's tail stays quiet and the volume doesn't pump between close phrases. */
-export function shouldDuck(segs: Span[], items: Span[], t: number, lead = 0.25, hold = 0.6): boolean {
-  return segs.some((x) => t >= x.start - lead && t < x.end + hold) ||
-    items.some((x) => t >= x.start - lead && t < x.end + hold);
+export function shouldDuck<T extends Span>(segs: T[], items: Span[], t: number, loaded?: (x: T) => boolean): boolean {
+  const near = (x: Span): boolean => t >= x.start - 0.25 && t < x.end + 0.6;
+  return items.some(near) || segs.some((x) => near(x) && (!loaded || loaded(x)));
 }
 
 /** Whether playback must wait for voiced audio: never once ready, failed or offline; a UK click on a paused

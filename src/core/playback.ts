@@ -60,7 +60,7 @@ export class Playback {
     }
     const always = S.duckAlways && !s.offline; // then the per-frame phrase scan is not needed
     const speaking = s.ducked = !ad && isDucked({ always: S.duckAlways, offline: s.offline,
-      near: !always && shouldDuck(s.list.filter((x) => s.bufs.get(x.i)?.buffer), s.sources, t) });
+      near: !always && shouldDuck(s.list, s.sources, t, (x) => !!s.bufs.get(x.i)?.buffer) });
     const target = speaking ? s.base * S.origVolume : s.base;
     if (Math.abs(v.volume - target) > 0.001) {
       const speed = Math.max(s.base * (1 - S.origVolume), 0.05) / DUCK_TIME;

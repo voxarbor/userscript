@@ -362,3 +362,10 @@ test('readyVoices: the voices a video is nearly all voiced in, the fullest first
   assert.deepEqual(readyVoices({ taras: 0.5 }, 'anna'), []);
   assert.deepEqual(readyVoices({}, 'anna'), []);
 });
+
+test('ducking checks buffers only for nearby phrases and ignores unloaded ones', () => {
+  const calls: number[] = [];
+  assert.equal(shouldDuck([{ start: 0, end: 2 }, { start: 4, end: 6 }], [], 5,
+    (x) => { calls.push(x.start); return false; }), false);
+  assert.deepEqual(calls, [4]);
+});
