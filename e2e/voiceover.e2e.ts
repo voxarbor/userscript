@@ -193,3 +193,18 @@ test.describe('a script manager with the promise-based GM.* only (Greasemonkey 4
     await expect.poll(async () => (await o.starts()).length, { timeout: 15_000 }).toBeGreaterThan(0);
   });
 });
+
+test('a model card switches by voice id and the open tab follows the voice the server keeps', async ({ open, server }) => {
+  const o = await open('manual');
+  await o.main();
+  await expect.poll(o.state).toBe('100%');
+  await o.page.locator('[data-vot] button').first().click({ button: 'right' });
+  await o.page.getByRole('button', { name: 'Голоси', exact: true }).click();
+  await expect(o.page.getByText('FireRedTTS3', { exact: true })).toBeVisible();
+  const even = o.page.getByRole('button', { name: 'Even', exact: true });
+  await even.click();
+  const pick = await called(o, () => server.made(/^POST \/v1\/videos$/).filter((c) => c.body?.switch), 'a voice switch');
+  expect(pick.body).toMatchObject({ voice: 'even', switch: true });
+  await expect(even).toHaveAttribute('aria-pressed', 'false');
+  await expect(o.page.getByRole('button', { name: 'Історик', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});

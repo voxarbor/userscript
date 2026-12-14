@@ -69,6 +69,7 @@ export function wav(seconds: number, hz = 440, rate = 8000): Buffer {
 }
 
 const VOICES = [
+  { id: 'even', label: 'Even · FireRedTTS3', model: 'fireredtts3', name: 'Even', description: '', gender: null, sample: '/v1/voices/even/sample.opus', changed: false },
   { id: 'Speaker_53', label: 'Історик', name: 'Speaker_53', description: '', gender: 'male', sample: '/v1/voices/Speaker_53/sample.opus', changed: false },
   { id: 'anna', label: 'Анна', name: 'anna', description: '', gender: 'female', sample: '/v1/voices/anna/sample.opus', changed: false },
 ];
