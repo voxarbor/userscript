@@ -70,7 +70,7 @@ export class Poller {
   private async poll(s: Run): Promise<void> {
     if (s.stopped) return;
     // an ad plays in an opened video's place: the time is the ad's own, the server is not told it
-    if (s.key && this.host.site.inAd(s.video)) return this.kick(s, IDLE_MS);
+    if (this.host.site.inAd(s.video)) return this.kick(s, IDLE_MS);
     const { settings: S, api } = this.host;
     s.busy = true;
     let delay = s.held ? HELD_POLL_MS : POLL_MS; // paused there is no frame loop, poll() releases the hold
@@ -91,11 +91,16 @@ export class Poller {
         const { from, answer } = this.open(s.url, s.video, voices, change, s.held, s.mode);
         const r = await answer;
         if (s.stopped) return; // switched off meanwhile: nothing more is asked or collected for it
+        if (this.host.site.getVideoUrl() !== s.url) return this.stop();
         s.wantSwitch = false;
-        s.videoVoice = r.voice ?? null;
-        if (r.page_needed) this.sendPage(s);
         s.mode = mode;
         s.key = r.video_key;
+        if (round !== s.voices || mode !== modeOf(voicesOf(s, S))) {
+          s.busy = s.again = false;
+          return this.kick(s, 0);
+        }
+        s.videoVoice = r.voice ?? null;
+        if (r.page_needed) this.sendPage(s);
         s.status = r.status;
         s.refused = said(r.refused);
         this.host.note(`opened: ${r.status ?? 'nothing to read'}, voice ${r.voice ?? '—'}` + (r.refused ? `, refused: ${r.refused}` : ''));
@@ -107,8 +112,7 @@ export class Poller {
         if (r.status === 'error') throw fatal(r.error);
         if (r.status === null && s.refused) throw fatal(s.refused); // nothing to read, and nothing is made for them
         this.offer(s);
-        // the voices changed meanwhile: these phrases are the old ones', the next poll opens the video anew
-        if (r.window && round === s.voices && mode === modeOf(voicesOf(s, S))) {
+        if (r.window) {
           s.lastGet = Date.now();
           this.take(s, r.window, from, gen); // the opening's window is as long as a segments one (the server's OPEN_WINDOW)
           got = true;
@@ -116,6 +120,7 @@ export class Poller {
       }
       const t = s.video.currentTime;
       if (got) delay = s.status === 'ready' || s.held ? IDLE_MS : POLL_MS;
+      else if (this.host.site.inAd(s.video)) delay = IDLE_MS;
       else if (s.status !== 'ready' || needFetch(t, s.windowEnd) || windowIncomplete(s.list, t, s.windowEnd || 0) ||
         Date.now() - s.lastGet >= HEARTBEAT_MS) await this.fetchWindow(s, s.key);
       else delay = IDLE_MS;
@@ -191,6 +196,7 @@ export class Poller {
     const r = await this.host.api.segments(key, from, paused);
     // the voices changed meanwhile (the settings, or one speaker's voice on the server): the next poll refetches
     if (s.stopped || voices !== s.voices || mode !== modeOf(voicesOf(s, this.host.settings))) return;
+    if (this.host.site.getVideoUrl() !== s.url) return this.stop();
     this.take(s, r, from, gen);
   }
 

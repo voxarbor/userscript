@@ -158,6 +158,7 @@ interface Parked {
 export class VoiceoverSession {
   private out: { ctx: AudioContext; gain: GainNode } | null = null;
   private run: Run | null = null;
+  private expiry: ReturnType<typeof setTimeout> | undefined;
   private parked: Parked | null = null;
   private readonly playback: Playback;
   private readonly loader: Loader;
@@ -192,7 +193,7 @@ export class VoiceoverSession {
   /** The page is no longer on the video being voiced: another address, or the video element left the page. */
   get lostVideo(): boolean {
     const s = this.run;
-    return !!s && (this.host.site.getVideoUrl() !== s.url || !s.video.isConnected);
+    return !!s && (this.host.site.getVideoUrl() !== s.url || !s.video.isConnected || this.host.site.getVideo() !== s.video);
   }
 
   /** only picks a voice for this video alone. switchVoice explicitly revoices in the settings' voices. */
@@ -215,6 +216,7 @@ export class VoiceoverSession {
       const { key, voice, status, progress, segs, list, bufs } = this.parked;
       Object.assign(s, { key, mode: voice, status, progress, segs, list, bufs });
     }
+    clearTimeout(this.expiry);
     this.parked = null;
     const note = (what: string): void => this.host.note(`video: ${what} at ${video.currentTime.toFixed(2)}`);
     this.host.note(`on: ${url} at ${video.currentTime.toFixed(2)}, ${video.paused ? 'paused' : 'playing'}, voices ${mode}` +
@@ -285,6 +287,7 @@ export class VoiceoverSession {
 
   stop(keep = true): void {
     if (!keep) {
+      clearTimeout(this.expiry);
       this.parked?.bufs.clear();
       this.parked = null;
     }
@@ -301,12 +304,10 @@ export class VoiceoverSession {
     if (!keep || s.token !== this.host.settings.token) {
       s.bufs.clear();
     } else if (s.key && s.status !== 'error') {
-      const p = (this.parked = { url: s.url, voice: s.mode, token: s.token, key: s.key, status: s.status, progress: s.progress,
-        segs: s.segs, list: s.list, bufs: s.bufs, until: Date.now() + PARK_MS });
+      this.parked = { url: s.url, voice: s.mode, token: s.token, key: s.key, status: s.status, progress: s.progress,
+        segs: s.segs, list: s.list, bufs: s.bufs, until: Date.now() + PARK_MS };
       // then free the decoded audio
-      setTimeout(() => {
-        if (this.parked === p) this.parked = null;
-      }, PARK_MS);
+      this.expiry = setTimeout(() => { this.parked = null; }, PARK_MS);
     }
     s.video.volume = s.base;
     // a video we paused ourselves (it waited for the voice-over) is not left paused; one the viewer had paused, or

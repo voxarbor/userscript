@@ -1418,3 +1418,71 @@ test('full audit u5 · page data the server refuses: its words are told once and
   assert.deepEqual(wordless.told.filter((x) => x.startsWith('toast')), []);
   assert.ok(wordless.notes.includes('page: not sent (timeout)'));
 });
+
+test('opening during a preroll waits for the video clock', async () => {
+  const p = page();
+  p.site.ad = true;
+  p.video.currentTime = 8;
+  p.session.start();
+  await p.pass(1500);
+  assert.deepEqual(p.asked, []);
+  p.site.ad = false;
+  p.video.currentTime = 0;
+  await p.pass(1000);
+  assert.equal(p.asked[0], OPEN_A);
+});
+
+test('an ad starting during the opening does not supply the segments position', async () => {
+  const p = page();
+  p.server.slowOpen = true;
+  p.session.start();
+  await p.pass(0);
+  p.site.ad = true;
+  p.video.currentTime = 7;
+  await p.deliverOpen();
+  assert.deepEqual(p.asked, [OPEN_A]);
+});
+
+test('a voice change during opening skips the obsolete window request', async () => {
+  const p = page();
+  p.server.slowOpen = true;
+  p.session.start();
+  await p.pass(0);
+  p.settings.voice = 'anna';
+  p.session.voicesChanged();
+  await p.deliverOpen();
+  await p.pass(1);
+  assert.match(p.asked[1]!, /^POST .*"voice":"anna"/);
+});
+
+test('a replaced player is lost even while its old video remains connected', () => {
+  const p = page();
+  p.session.start();
+  p.site.video = new FakeVideo('video', installDom());
+  assert.equal(p.session.lostVideo, true);
+});
+
+test('restarting releases the previous audio cache timer', async () => {
+  const p = page();
+  p.session.start();
+  await p.pass(0);
+  const timers = vi.getTimerCount();
+  p.session.stop();
+  p.session.start();
+  await p.pass(0);
+  assert.equal(vi.getTimerCount(), timers);
+});
+
+test('navigation before the site event drops late openings and windows', async () => {
+  for (const slowOpen of [true, false]) {
+    const p = page();
+    Object.assign(p.server, { slowOpen, holdWindows: true, pageNeeded: slowOpen, phrases: [phrase(1, 0, 3)] });
+    p.session.start();
+    await p.pass(0);
+    p.site.url = VIDEO_B;
+    p.asked.length = 0;
+    await (slowOpen ? p.deliverOpen() : p.deliverWindow());
+    assert.deepEqual(p.asked, []);
+    assert.equal(p.session.on, false);
+  }
+});
