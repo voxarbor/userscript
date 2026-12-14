@@ -1240,6 +1240,17 @@
       "title": "Label",
       "type": "string"
      },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
      "name": {
       "title": "Name",
       "type": "string"
@@ -2009,7 +2020,7 @@
   },
   "/v1/voices": {
    "get": {
-    "description": "Every voice but the ones switched off in the admin «Голоси»: the default one first, the rest by name; a\nclient's own voices to them alone.",
+    "description": "Every voice but the ones switched off in the admin «Голоси»: the default one first, the rest by name; a\nclient's own voices to them alone. Then the ready dubs of others the person may hear (services/dubs.py) and\ntheir voices of their other models a node takes now (services/my_voicing.py own_list), «<голос> · <модель>».",
     "operationId": "get_voices_v1_voices_get",
     "parameters": [
      {

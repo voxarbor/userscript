@@ -181,7 +181,8 @@ export interface paths {
         /**
          * Get Voices
          * @description Every voice but the ones switched off in the admin «Голоси»: the default one first, the rest by name; a
-         *     client's own voices to them alone.
+         *     client's own voices to them alone. Then the ready dubs of others the person may hear (services/dubs.py) and
+         *     their voices of their other models a node takes now (services/my_voicing.py own_list), «<голос> · <модель>».
          */
         get: operations["get_voices_v1_voices_get"];
         put?: never;
@@ -566,6 +567,8 @@ export interface components {
             id: string;
             /** Label */
             label: string;
+            /** Model */
+            model?: string | null;
             /** Name */
             name: string;
             /** Sample */
