@@ -1345,12 +1345,13 @@ test('full audit u1 · during an ad the server is not told the ad\'s time, and t
   p.site.ad = true;
   await p.frame(7); // the ad's own time
   await p.pass(61_000); // past the heartbeat
-  assert.deepEqual(p.asked, []);
+  assert.deepEqual(p.asked, ['GET k1 from 1199']); // the heartbeat of a long ad, at the video's place
 
   p.site.ad = false;
   await p.frame(1201);
   assert.deepEqual([p.sounds().length, p.sounds()[1]!.started!.offset], [2, 2]); // no «seeking» came: joined where the video is
-  await p.pass(1000);
+  p.asked.length = 0;
+  await p.pass(61_000); // the next heartbeat: the video's own time again
   assert.deepEqual(p.asked, ['GET k1 from 1201']);
 });
 
@@ -1695,4 +1696,18 @@ test('a held video stays held for 30 s of a server that does not answer, then pl
   assert.deepEqual([p.video.paused, p.told.some((t) => t.startsWith('offline'))], [true, false]);
   await p.pass(20_000);
   assert.deepEqual([p.video.paused, p.told.some((t) => t.startsWith('offline'))], [false, true]);
+});
+
+test('a long ad is bridged by a heartbeat at the video’s place', async () => {
+  const p = page();
+  Object.assign(p.server, { phrases: [phrase(9, 40, 44)] });
+  p.video.currentTime = 42;
+  p.session.start();
+  await p.pass(0);
+  await p.pass(2000);
+  p.site.ad = true;
+  p.video.currentTime = 7; // the ad's own time
+  p.asked.length = 0;
+  await p.pass(125_000);
+  assert.deepEqual(p.asked, ['GET k1 from 42', 'GET k1 from 42']);
 });

@@ -96,6 +96,8 @@ export class Run {
   /** Quiet retries since then. */
   downTries = 0;
   lastGet = 0;
+  /** Where the video was at the last poll outside an ad: an ad's own time says nothing about it. */
+  at = 0;
   timer: ReturnType<typeof setTimeout> | undefined;
   busy = false;
   again = false;
