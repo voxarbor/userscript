@@ -230,6 +230,7 @@ export class Poller {
     if (r.page_needed) this.sendPage(s);
     for (const seg of r.segments || []) {
       const had = s.segs.get(seg.i);
+      s.voiced ||= !!seg.audio;
       if (had && !had.audio && seg.audio) s.heldAt = Date.now(); // a phrase got its audio: the video is not stuck
       // voiced anew (an edited text, another voice): the audio fetched before is not this phrase's any more
       if (had && seg.audio && had.audio !== seg.audio) {

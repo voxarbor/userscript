@@ -2019,3 +2019,31 @@ test('healthy voicing at 2x real time with 4 workers, out of order, loses no phr
     assert.deepEqual((await watch((i) => cost[i]!, 4)).lost, [], `seed ${seed}`);
   }
 }, 120_000);
+
+test('a short video with nothing voiced stays held: with the model down, saying why, and with no reason told', async () => {
+  const why = 'Голос «А» зараз недоступний: модель Б не запущена на жодному вузлі';
+  for (const statusText of [why, null]) {
+    const p = page();
+    Object.assign(p.video, { duration: 40 });
+    Object.assign(p.server, { status: 'voicing', voicedUntil: 0, statusText,
+      phrases: Array.from({ length: 10 }, (_, i) => phrase(i, i * 4, i * 4 + 3.8, false)) });
+    p.session.start();
+    await p.pass(0);
+    await p.frame(0);
+    await p.pass(600_000);
+    assert.equal(p.video.paused, true);
+    assert.equal(p.chips.at(-1), `Чекаю озвучення: 0 з 10 с${statusText ? '\n' + why : ''}`);
+  }
+});
+
+test('the model going down after some of the video was voiced: the last phrases are waited for, not played silent', async () => {
+  const p = page();
+  Object.assign(p.video, { duration: 40 });
+  Object.assign(p.server, { status: 'voicing', voicedUntil: 3.8, statusText: 'Голос «А» зараз недоступний',
+    phrases: Array.from({ length: 10 }, (_, i) => phrase(i, i * 4, i * 4 + 3.8, i === 0)) });
+  p.session.start();
+  await p.pass(0);
+  for (let t = 0; t < 5 && !p.video.paused; t += 0.125) await p.frame(t);
+  await p.pass(600_000);
+  assert.equal(p.video.paused, true);
+});

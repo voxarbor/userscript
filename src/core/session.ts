@@ -124,6 +124,8 @@ export class Run {
   heldAhead = 0;
   /** The window's list has been seen to be all there is to voice in it. */
   whole = false;
+  /** Some phrase has had audio, in the voices the run has now. */
+  voiced = false;
   /** Phrases without audio whose next one has it, with the time (ms) that was first seen: the server passed them by. */
   passed = new Map<number, number>();
   /** Holds since the start, the last seek or change of voices: each asks for more voiced audio than the one before. */
@@ -382,6 +384,7 @@ export class VoiceoverSession {
       this.host.refreshVoice();
     }
     s.voices++;
+    s.voiced = false;
     s.voicedUntil = null;
     s.skipUntil = null;
     s.holds = s.held ? 1 : 0;

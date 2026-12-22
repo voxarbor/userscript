@@ -195,8 +195,10 @@ export class Playback {
     if (ahead > s.heldAhead) s.heldAt = Date.now(); // it is getting on: not stuck
     s.heldAhead = ahead;
     const heard = s.downSince === null; // while the server is away no phrase is given up on
-    const step = holdStep({ held: s.held, paused: s.video.paused, ahead, need, heldMs: heard ? Date.now() - s.heldAt : 0,
-      final: s.windowEnd !== null && s.windowEnd >= duration && s.status !== 'transcribing' && s.status !== 'translating',
+    const down = !!s.statusText && /недоступн/i.test(s.statusText); // the words for a voice whose model no node runs
+    const step = holdStep({ held: s.held, paused: s.video.paused, ahead, need, heldMs: heard ? Date.now() - s.heldAt : 0, down,
+      // all that is left goes only once the voice has been seen to work in this run
+      final: s.voiced && s.windowEnd !== null && s.windowEnd >= duration && s.status !== 'transcribing' && s.status !== 'translating',
       refused: (x) => heard && Date.now() - (s.passed.get(x.i) ?? Infinity) > STUCK_MS }, s.list, t);
     if (step === 'pause') {
       s.holds++;
@@ -212,7 +214,7 @@ export class Playback {
       this.release(s);
     }
     if (!s.held) return;
-    const why = s.statusText && /недоступн/i.test(s.statusText) ? '\n' + s.statusText : ''; // a model no node runs
+    const why = down ? '\n' + s.statusText : '';
     this.host.waiting(`Чекаю озвучення: ${Math.floor(ahead)} з ${Math.ceil(holdNeed(s.holds, left))} с${why}`);
   }
 }

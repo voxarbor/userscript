@@ -254,9 +254,10 @@ export function playsOn(had: number, ahead: number, need: number): boolean {
  *  ahead; 'release' once it is held and enough (need) is ready; {skipUntil} when it stops waiting for the first
  *  phrase without audio, held or about to be: for that phrase alone when the server has passed it by (refused), or
  *  after GIVE_UP_MS held without progress when a voiced one is past it or it is the only one; with neither, and the
- *  list ending the video (final), for all that is left. null: stay as it is. segments: sorted by start. */
+ *  list ending the video (final), for all that is left. With nothing voiced past it, a video whose voice is
+ *  unavailable now (down: the server says why) waits. null: stay as it is. segments: sorted by start. */
 export function holdStep(
-  now: { held: boolean; paused: boolean; ahead: number; heldMs: number; need?: number; final?: boolean; refused?: (s: Phrase) => boolean },
+  now: { held: boolean; paused: boolean; ahead: number; heldMs: number; need?: number; final?: boolean; down?: boolean; refused?: (s: Phrase) => boolean },
   segments: Phrase[],
   t: number,
 ): 'pause' | 'release' | { skipUntil: number } | null {
@@ -268,7 +269,9 @@ export function holdStep(
   if (first && now.refused?.(first) && (now.held || first.start - t < HOLD_LOW)) return { skipUntil: first.end };
   if (!now.held) return 'pause';
   if (now.heldMs <= GIVE_UP_MS || !first) return null;
-  if (!more || voicedAfterGap(segments, t) > 0) return { skipUntil: first.end };
+  if (voicedAfterGap(segments, t) > 0) return { skipUntil: first.end };
+  if (now.down) return null;
+  if (!more) return { skipUntil: first.end };
   return now.final ? { skipUntil: lacking[lacking.length - 1]!.end } : null;
 }
 
