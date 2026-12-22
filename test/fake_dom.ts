@@ -203,6 +203,8 @@ class FakeDocument {
     return (this.capturing.get(type) || []).length;
   }
 
+  readonly documentElement = new FakeElement('html', this);
+
   querySelector(selector: string): FakeElement | null {
     return this.found[selector] ?? null;
   }

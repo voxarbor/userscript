@@ -217,6 +217,11 @@ function wire(adapter: SiteAdapter, platform: Platform & { reload(): Promise<voi
 async function main(): Promise<void> {
   const platform = await scriptManager();
   if (!platform) return console.warn('VoxArbor UA: the script manager gives no GM_getValue/GM_xmlhttpRequest (nor GM.*)');
+  // two copies of the script (installed twice, or in two managers) would each mount buttons and sound: the first
+  // marks the page, the DOM being what their worlds share
+  const root = document.documentElement;
+  if (root.dataset.voxarbor) return console.warn(`VoxArbor UA ${VERSION}: another copy (${root.dataset.voxarbor}) runs on this page, this one stays out`);
+  root.dataset.voxarbor = VERSION;
   const store = new SettingsStore(platform);
   if (onPanel(location, SERVER)) {
     const box = document.getElementById('script-link');

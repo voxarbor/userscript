@@ -147,3 +147,14 @@ test('picking a dub before playback voices this video with it and keeps the pers
   const { SettingsStore } = await import('../src/settings/store');
   assert.equal(new SettingsStore((await scriptManager())!).current.voice, 'Speaker_53');
 });
+
+test('a second copy of the script on the page mounts nothing and says so in one line', async () => {
+  const p = await page();
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  vi.resetModules();
+  await import('../src/main');
+  await vi.advanceTimersByTimeAsync(2000);
+  assert.equal(p.doc.body.all('button').filter((b) => b.dataset.vot === 'main').length, 1);
+  assert.equal(warn.mock.calls.length, 1);
+  warn.mockRestore();
+});
