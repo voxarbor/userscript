@@ -2,6 +2,7 @@
 // «Голоси», «Мовці»; only the tab body scrolls. Right click / long press on the button opens «Основні», the quick
 // panel «Голоси».
 import type { VideoVoices, Voice } from '../api/client';
+import { isDub } from '../settings/store';
 import { deviceName, signIn } from '../core/signin';
 import { el, modal, shield } from './dom';
 import { fmtDur, groupVoices, voiceLabel, voicedMark } from './format';
@@ -181,7 +182,8 @@ export class SettingsWindow {
     const { host } = this;
     const settings = host.store.current;
     const lead = (key: 'leadMale' | 'leadFemale', label: string, gender: string): HTMLElement => el('label', { style: 'display:block' }, label,
-      voiceSelect(list.filter((v) => v.gender === gender), voiced, settings[key], 'авто (за правилом сервера)', (id) => {
+      // the lead voices are of everybody's: the server takes no model's voice and no dub for them
+      voiceSelect(list.filter((v) => v.gender === gender && !v.model && !isDub(v.id)), voiced, settings[key], 'авто (за правилом сервера)', (id) => {
         settings[key] = id;
         host.store.save();
         host.onVoicesChanged(); // the server re-voices the first speaker of that gender

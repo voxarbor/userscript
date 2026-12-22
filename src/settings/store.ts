@@ -48,6 +48,9 @@ export const DEFAULTS: Settings = {
   debug: false,
 };
 
+/** A ready voice-over of another viewer offered as a voice: it belongs to one video, never to the settings. */
+export const isDub = (voice: string): boolean => voice.startsWith('dub:');
+
 /** Saved settings over defaults. */
 export function loadSettings(saved?: Partial<Settings> | null): Settings {
   return Object.assign({}, DEFAULTS, saved);

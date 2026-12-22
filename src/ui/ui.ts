@@ -2,6 +2,7 @@
 // the settings window.
 import type { Voice } from '../api/client';
 import type { SessionState } from '../core/types';
+import { isDub } from '../settings/store';
 import { el } from './dom';
 import { mainButton, showState, tuneButton } from './buttons';
 import { videoControls } from './controls';
@@ -99,10 +100,21 @@ export class Ui {
     const { token } = this.host.store.current;
     if (this.voicesReq && this.voicesReq.token === token) return this.voicesReq.list;
     const asked = { token, list: this.host.api.voices() };
-    asked.list.catch(() => {
+    asked.list.then((list) => this.dropLeads(list), () => {
       if (this.voicesReq === asked) this.voicesReq = null;
     });
     this.voicesReq = asked;
     return asked.list;
+  }
+
+  /** A stored lead voice that is a model's or a dub (chosen before they were left out of the lists) goes. */
+  private dropLeads(list: Voice[]): void {
+    const settings = this.host.store.current;
+    for (const key of ['leadMale', 'leadFemale'] as const) {
+      const id = settings[key];
+      if (!id || !(isDub(id) || list.find((v) => v.id === id)?.model)) continue;
+      settings[key] = '';
+      this.host.store.save();
+    }
   }
 }

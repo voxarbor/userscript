@@ -896,3 +896,19 @@ test('open settings follow the server voice and allow choosing the stored Holos 
   await settle();
   assert.equal(button('ГолосАнна›').title, 'Анна');
 });
+
+const MODEL_VOICE = { ...voice('fire-m', 'male', 'Диктор · FireRedTTS3'), model: 'fire' };
+const DUB = voice('dub:0123456789ab', 'male', 'Диктор · FireRedTTS3');
+
+test('the lead voices offer everybody’s voices alone, and a stored lead of a model or a dub is dropped', async () => {
+  const p = page();
+  p.h.api.voices = async () => [...VOICES, MODEL_VOICE, DUB];
+  Object.assign(p.settings, { leadMale: 'fire-m', leadFemale: 'anna' });
+  p.ui.openSettings();
+  await settle();
+  p.tabs()[1]!.fire('click');
+  await settle();
+  const [male] = p.layers()[0]!.all('select');
+  assert.deepEqual(options(male!).map((o) => o[1]), ['', 'borys']);
+  assert.deepEqual([p.settings.leadMale, p.settings.leadFemale, p.saved().leadMale], ['', 'anna', '']);
+});
