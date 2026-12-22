@@ -1756,8 +1756,13 @@ test('review 1 · two phrases that never get audio, close together, do not hold 
     const p = page();
     Object.assign(p.server, { status, voicedUntil: 19.8,
       phrases: Array.from({ length: 70 }, (_, i) => phrase(i, i * 2, i * 2 + 1.8, i !== 10 && i !== 12)) });
-    await heldFor(p, 0, 40, 600_000);
-    assert.equal(p.video.paused, false, status);
+    p.session.start();
+    await p.pass(0);
+    // the server passed them by long before the video is there: they cost nothing
+    for (let t = 0; t < 45; t += 0.125) {
+      await p.frame(t);
+      assert.equal(p.video.paused, false, `${status}: stopped at ${t}`);
+    }
   }
 });
 
@@ -1858,19 +1863,18 @@ test('review 6 · a held video the viewer drags to its end is not started over',
   assert.equal(plays, 0); // play() on an ended video starts it from 0
 });
 
-test('a refused phrase costs 8 s once: the next ones the server has passed by do not stop the video', async () => {
+test('a phrase that gets its audio after it was given up on, and before the video passes it, is still played', async () => {
   const p = page();
-  Object.assign(p.server, { status: 'ready', voicedUntil: 19.8,
-    phrases: Array.from({ length: 70 }, (_, i) => phrase(i, i * 2, i * 2 + 1.8, i !== 10 && i !== 14 && i !== 20)) });
-  await heldFor(p, 0, 30, 0);
-  await p.pass(7000);
-  assert.equal(p.video.paused, true);
-  await p.pass(2000);
+  Object.assign(p.server, { status: 'voicing', voicedUntil: 0, phrases: [phrase(1, 0, 4, false), phrase(2, 4, 8)] });
+  p.session.start();
+  await p.pass(0);
+  await p.frame(0);
+  await p.pass(9500);
   assert.equal(p.video.paused, false);
-  for (let t = p.video.currentTime; t < 45; t += 0.125) {
-    await p.frame(t);
-    assert.equal(p.video.paused, false, `stopped at ${t}`);
-  }
+  p.server.phrases = [phrase(1, 0, 4), phrase(2, 4, 8)];
+  await p.pass(3100);
+  await p.frame(0.5);
+  assert.ok(p.notes.some((x) => x.startsWith('phrase 1 ') && x.includes(' sounds')), 'not played');
 });
 
 test('a slow model still on its way is not given up on after 60 s', async () => {
@@ -1894,3 +1898,111 @@ test('a held video switched off at its end is not started over', async () => {
   p.session.stop();
   assert.equal(plays, 0);
 });
+
+test('second review 1 · one slow phrase given up on: a later phrase that is only late (the next one came first) is still waited for', async () => {
+  const p = page();
+  const voiced = (here: number[]) => Array.from({ length: 40 }, (_, i) => phrase(i, i * 4, i * 4 + 3.8, here.includes(i)));
+  Object.assign(p.server, { status: 'voicing', voicedUntil: 0, phrases: voiced([1, 2, 3, 4, 5]) });
+  p.session.start();
+  await p.pass(0);
+  await p.frame(0);
+  assert.equal(p.video.paused, true);
+  await p.pass(9500); // the first phrase is slow (a cold model): given up on
+  assert.equal(p.video.paused, false);
+  for (let t = 0; t < 25 && !p.video.paused; t += 0.125) {
+    // two workers: 6 is still being voiced when 7 is here, for 3 s by the time the video comes to it
+    if (t === 20) p.server.phrases = voiced([1, 2, 3, 4, 5, 7]);
+    await p.frame(t);
+  }
+  assert.equal(p.video.paused, true);
+});
+
+test('second review 1 · one voiced phrase far ahead does not make the video play through a stretch still being voiced', async () => {
+  const p = page();
+  Object.assign(p.server, { status: 'translating', voicedUntil: 0,
+    phrases: Array.from({ length: 30 }, (_, i) => phrase(i, i * 4, i * 4 + 3.8, i === 25)) });
+  p.session.start();
+  await p.pass(0);
+  await p.frame(0);
+  await p.pass(12_000);
+  assert.equal(p.video.paused, true);
+});
+
+test('second review 1 · a server restart during a hold: its time does not count against the phrase', async () => {
+  const p = page();
+  Object.assign(p.server, { status: 'voicing', voicedUntil: 0, phrases: [phrase(1, 0, 4, false), phrase(2, 4, 8), phrase(3, 8, 90, false)] });
+  p.session.start();
+  await p.pass(0);
+  await p.frame(0);
+  p.server.down = new ApiError(503, 'HTTP 503');
+  await p.pass(15_000);
+  assert.equal(p.video.paused, true);
+  p.server.down = null;
+  await p.pass(5000);
+  assert.equal(p.video.paused, true); // nor right after it is back
+});
+
+test('second review 2 · a video still being translated, whose next captions are not in the list yet, is waited for', async () => {
+  const p = page();
+  Object.assign(p.server, { status: 'translating', voicedUntil: 8, phrases: [phrase(1, 0, 4), phrase(2, 4, 8)] });
+  Object.assign(p.video, { duration: 620 });
+  p.session.start();
+  await p.pass(0);
+  for (let t = 0; t < 8 && !p.video.paused; t += 0.125) await p.frame(t);
+  assert.equal(p.video.paused, true);
+  await p.pass(15_000);
+  assert.equal(p.video.paused, true);
+});
+
+test('second review 4 · two refused phrases side by side, and two at the very end, do not hold the video for ever', async () => {
+  for (const [from, refused] of [[0, [10, 11]], [120, [38, 39]]] as const) {
+    const p = page();
+    Object.assign(p.server, { status: 'voicing', voicedUntil: 0,
+      phrases: Array.from({ length: 40 }, (_, i) => phrase(i, i * 4, i * 4 + 3.8, !(refused as readonly number[]).includes(i))) });
+    Object.assign(p.video, { duration: 170, currentTime: from });
+    p.session.start();
+    await p.pass(0);
+    let t: number = from;
+    for (let wall = 0; wall < 300 && t < 160; wall += 0.125) { await p.frame(t); if (!p.video.paused) t += 0.125; }
+    assert.ok(t >= 160, `held for good at ${t}`);
+  }
+});
+
+/** Healthy voicing: `workers` phrases at a time, in order from the viewer; cost(i): seconds one takes. -> the phrases never heard. */
+async function watch(cost: (i: number) => number, workers: number, len = 4, n = 60, status = 'voicing') {
+  const p = page();
+  const doneAt = new Map<number, number>();
+  const busy: number[] = [];
+  let next = 0, wall = 0, t = 0, held = 0;
+  const list = () => Array.from({ length: n }, (_, i) => phrase(i, i * len, i * len + len - 0.2, (doneAt.get(i) ?? Infinity) <= wall));
+  const step = () => {
+    for (let k = busy.length - 1; k >= 0; k--) if (doneAt.get(busy[k]!)! <= wall) busy.splice(k, 1);
+    while (busy.length < workers && next < n) { doneAt.set(next, wall + cost(next)); busy.push(next++); }
+    p.server.phrases = list();
+    let until = t; for (const s of p.server.phrases) { if (s.end <= t) continue; if (!s.audio) break; until = s.end; }
+    p.server.voicedUntil = until;
+  };
+  Object.assign(p.server, { status });
+  Object.assign(p.video, { duration: n * len });
+  for (let i = 0; i < n; i++) p.server.clips[`/v1/audio/${i}.opus`] = len - 0.2;
+  step();
+  p.session.start();
+  await p.pass(0);
+  const heard = new Set<number>();
+  for (; wall < 1200 && t < n * len; wall += 0.125) {
+    step();
+    if (!p.video.paused) t += 0.125; else held += 0.125;
+    await p.frame(t, 125);
+  }
+  for (const x of p.notes) { const m = /^phrase (\d+) .* sounds/.exec(x); if (m) heard.add(Number(m[1])); }
+  const lost = Array.from({ length: n }, (_, i) => i).filter((i) => !heard.has(i));
+  return { lost, held: Math.round(held), t };
+}
+const rnd = (seed: number) => { let x = seed; return () => (x = (x * 16807) % 2147483647) / 2147483647; };
+test('healthy voicing at 2x real time with 4 workers, out of order, loses no phrase (fixed seeds)', async () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const r = rnd(seed * 7919);
+    const cost = Array.from({ length: 60 }, () => 4 + r() * 8); // 4..12 s for a phrase of 4 s
+    assert.deepEqual((await watch((i) => cost[i]!, 4)).lost, [], `seed ${seed}`);
+  }
+}, 120_000);

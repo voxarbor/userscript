@@ -124,8 +124,8 @@ export class Run {
   heldAhead = 0;
   /** The window's list has been seen to be all there is to voice in it. */
   whole = false;
-  /** A phrase without audio was given up on: one like it is not waited for, until a seek or other voices. */
-  gaveUp = false;
+  /** Phrases without audio whose next one has it, with the time (ms) that was first seen: the server passed them by. */
+  passed = new Map<number, number>();
   /** Holds since the start, the last seek or change of voices: each asks for more voiced audio than the one before. */
   holds = 0;
   /** The viewer pressed Play over a hold: the voiced audio ahead at the last tick; null: the usual rules. */
@@ -270,7 +270,7 @@ export class VoiceoverSession {
       s.skipUntil = null;
       s.holds = s.held ? 1 : 0;
       s.heldAt = Date.now(); // the new place has its own time to be voiced
-      s.gaveUp = false;
+      s.passed.clear();
       s.letPlay = null;
       s.gen++;
       this.loader.pump(s); // a phrase already known at the new place: its audio is asked for without waiting for the window
@@ -385,7 +385,7 @@ export class VoiceoverSession {
     s.skipUntil = null;
     s.holds = s.held ? 1 : 0;
     s.heldAt = Date.now();
-    s.gaveUp = false;
+    s.passed.clear();
     s.letPlay = null;
     this.playback.stopSources(s); // the voice before is not heard a moment longer: what sounds or waits to, stops
     s.done.clear();

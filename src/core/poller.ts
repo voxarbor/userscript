@@ -230,6 +230,7 @@ export class Poller {
     if (r.page_needed) this.sendPage(s);
     for (const seg of r.segments || []) {
       const had = s.segs.get(seg.i);
+      if (had && !had.audio && seg.audio) s.heldAt = Date.now(); // a phrase got its audio: the video is not stuck
       // voiced anew (an edited text, another voice): the audio fetched before is not this phrase's any more
       if (had && seg.audio && had.audio !== seg.audio) {
         s.bufs.delete(seg.i);
@@ -248,6 +249,14 @@ export class Poller {
     }
     s.list = [...s.segs.values()].sort((a, b) => a.start - b.start);
     if (gen === s.gen) s.windowEnd = from + WINDOW_S;
+    if (s.downSince !== null) { // the server was away: it had no time for what is lacking
+      s.passed.clear();
+      s.heldAt = Date.now();
+    }
+    s.list.forEach((x, n) => {
+      if (x.audio || !s.list[n + 1]?.audio) s.passed.delete(x.i);
+      else if (!s.passed.has(x.i)) s.passed.set(x.i, Date.now());
+    });
     const now = `${s.status}/${s.list.length}/${s.list.filter((x) => x.audio).length}`;
     if (now !== before) { // a poll that brings nothing new is not written down
       const at = s.list.find((x) => x.end > s.video.currentTime);

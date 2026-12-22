@@ -330,12 +330,27 @@ test('holdStep: a held video goes on with ten seconds voiced ahead', () => {
   assert.equal(holdStep({ ...held, ahead: 10 }, [], 0), 'release');
 });
 
-test('holdStep: held over 8 s, a video goes on when ten seconds are voiced past the phrase without audio', () => {
-  const stuck = [seg(0, 0, 4, null), seg(1, 4, 9), seg(2, 9, 15)];
-  const held = { held: true, paused: true, ahead: 0 };
-  assert.equal(holdStep({ ...held, heldMs: 8000 }, stuck, 0), null);
-  assert.deepEqual(holdStep({ ...held, heldMs: 8001 }, stuck, 0), { skipUntil: 15 });
-  assert.equal(holdStep({ ...held, heldMs: 8001 }, stuck.slice(0, 2), 0), null); // only 9 s from here
+test('holdStep: a phrase the server passed by is not waited for, that phrase alone, held or about to be', () => {
+  const list = [seg(0, 0, 4, null), seg(1, 4, 9), seg(2, 9, 15, null), seg(3, 60, 65)];
+  const held = { held: true, paused: true, ahead: 0, heldMs: 0, refused: () => true };
+  assert.deepEqual(holdStep(held, list, 0), { skipUntil: 4 });
+  assert.deepEqual(holdStep({ ...held, held: false, paused: false }, list, 8.5), { skipUntil: 15 });
+  assert.equal(holdStep({ ...held, held: false, paused: false, ahead: 1 }, list, 7), null);
+});
+
+test('holdStep: held 60 s without progress, one phrase goes; all that is left only where the list ends the video', () => {
+  const held = { held: true, paused: true, ahead: 0, heldMs: 60_001 };
+  const list = [seg(0, 0, 4, null), seg(1, 4, 9, null), seg(2, 60, 65)];
+  assert.equal(holdStep({ ...held, heldMs: 60_000 }, list, 0), null);
+  assert.deepEqual(holdStep(held, list, 0), { skipUntil: 4 }); // something past it is voiced
+  assert.equal(holdStep(held, list.slice(0, 2), 0), null); // the server may be on its way there
+  assert.deepEqual(holdStep({ ...held, final: true }, list.slice(0, 2), 0), { skipUntil: 9 });
+  assert.deepEqual(holdStep(held, list.slice(0, 1), 0), { skipUntil: 4 });
+});
+
+test('holdStep: nothing is skipped while the server has voiced nothing past the phrase it is on', () => {
+  const coming = [seg(0, 0, 12), seg(1, 12, 20, null)];
+  assert.equal(holdStep({ held: true, paused: true, ahead: 12, heldMs: 9000, need: 40 }, coming, 0), null);
 });
 
 test('outOfReach: phrases ended over 30 s behind the position or starting over 160 s ahead of it', () => {
@@ -386,9 +401,4 @@ test('playsOn: a viewer’s Play lasts until the voiced audio that was there run
   assert.equal(playsOn(3, 2.9, 10), true);
   assert.equal(playsOn(0.2, 0, 10), false);
   assert.equal(playsOn(9, 10, 10), false);
-});
-
-test('holdStep: nothing is skipped while the server has voiced nothing past the phrase it is on', () => {
-  const coming = [seg(0, 0, 12), seg(1, 12, 20, null)];
-  assert.equal(holdStep({ held: true, paused: true, ahead: 12, heldMs: 9000, need: 40 }, coming, 0), null);
 });

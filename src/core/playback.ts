@@ -171,19 +171,20 @@ export class Playback {
     if (!waiting) return this.release(s);
     if (s.skipUntil !== null && t < s.skipUntil) return;
     s.skipUntil = null;
-    // whether the window's list is all there is to voice in it: not while it is being recognized
-    const known = s.windowEnd !== null && s.status !== 'transcribing';
     // Once the whole list is known (voicing, ready) it stays so: a run that stopped at a refused phrase says «queued»
-    // at every poll. So does a list with nothing lacking that the video has been held on to no end.
-    s.whole ||= s.status === 'voicing' || s.status === 'ready' || (known && s.list.length > 0 &&
-      (s.gaveUp || (s.held && Date.now() - s.heldAt > STUCK_MS)) && !s.list.some((x) => !x.audio && x.end > t));
+    // at every poll. A viewer who came after that is held STUCK_MS there once. Not while it is translated: phrases
+    // of parts not punctuated yet are not listed.
+    s.whole ||= s.status === 'voicing' || s.status === 'ready' || ((s.status === 'queued' || s.status === 'paused') &&
+      s.held && s.windowEnd !== null && s.list.length > 0 && Date.now() - s.heldAt > STUCK_MS &&
+      !s.list.some((x) => !x.audio && x.end > t));
     // nothing is left to voice before the list's first phrase without audio, or the window's end without one: the
     // server's voiced_until does not count a stretch without phrases
     const horizon = s.whole && s.status !== 'transcribing' ? s.windowEnd : null;
     // held with the window of a new place not here yet: phrases known further on say nothing about this one
     const ahead = s.held && s.windowEnd === null ? 0
       : Math.max(voiceAhead(s.voicedUntil, s.list, t, horizon), horizon == null ? 0 : bufferedAhead(s.list, t, horizon));
-    const left = Math.max(0, Math.min(s.video.duration || Infinity, s.windowEnd ?? Infinity) - t);
+    const duration = s.video.duration || Infinity;
+    const left = Math.max(0, Math.min(duration, s.windowEnd ?? Infinity) - t);
     const need = holdNeed(s.holds, left);
     if (s.letPlay !== null) {
       const had = s.letPlay;
@@ -193,8 +194,10 @@ export class Playback {
     }
     if (ahead > s.heldAhead) s.heldAt = Date.now(); // it is getting on: not stuck
     s.heldAhead = ahead;
-    const step = holdStep({ held: s.held, paused: s.video.paused, ahead, heldMs: Date.now() - s.heldAt, need, left,
-      known, gaveUp: s.gaveUp }, s.list, t);
+    const heard = s.downSince === null; // while the server is away no phrase is given up on
+    const step = holdStep({ held: s.held, paused: s.video.paused, ahead, need, heldMs: heard ? Date.now() - s.heldAt : 0,
+      final: s.windowEnd !== null && s.windowEnd >= duration && s.status !== 'transcribing' && s.status !== 'translating',
+      refused: (x) => heard && Date.now() - (s.passed.get(x.i) ?? Infinity) > STUCK_MS }, s.list, t);
     if (step === 'pause') {
       s.holds++;
       s.held = true;
@@ -203,10 +206,7 @@ export class Playback {
       this.host.setState('busy', s.waitText);
       this.host.note(`hold: the video waits for the voice-over at ${t.toFixed(2)}, ${ahead.toFixed(1)} s are voiced ahead`);
     } else if (step) {
-      if (typeof step === 'object') {
-        s.skipUntil = step.skipUntil;
-        s.gaveUp = true;
-      }
+      if (typeof step === 'object') s.skipUntil = step.skipUntil;
       this.host.note(typeof step === 'object' ? `hold: a phrase without audio is not waited for, up to ${step.skipUntil.toFixed(2)}`
         : `hold: the video goes on after ${Date.now() - s.heldAt} ms, ${ahead.toFixed(1)} s are voiced ahead`);
       this.release(s);
