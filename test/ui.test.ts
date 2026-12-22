@@ -956,3 +956,15 @@ test('two lines for the user stand one above another, each announced, with a cap
   await vi.advanceTimersByTimeAsync(6000);
   assert.equal(doc.body.children.length, 0);
 });
+
+test('the held video’s note keeps to one line in a phone’s low player, the reason with it in a taller one', () => {
+  const player = { clientHeight: 202 };
+  const made = page({ site: { getVideo: () => null, panelAtTop: () => false, getPlayer: () => element as unknown as HTMLElement } });
+  const element = Object.assign(made.doc.createElement('div'), player);
+  made.doc.body.append(element);
+  made.ui.waiting('Чекаю озвучення: 0 з 10 с\nГолос недоступний');
+  assert.equal(element.textContent, 'Чекаю озвучення: 0 з 10 с');
+  element.clientHeight = 480;
+  made.ui.waiting('Чекаю озвучення: 0 з 10 с\nГолос недоступний');
+  assert.equal(element.textContent, 'Чекаю озвучення: 0 з 10 с\nГолос недоступний');
+});

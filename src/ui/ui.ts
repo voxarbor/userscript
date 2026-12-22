@@ -70,6 +70,8 @@ export class Ui {
     const group = this.made.main.parentElement;
     const mode = group?.dataset.vot;
     const player = mode === 'float' ? null : this.host.site.getPlayer();
+    // a phone's low player: the reason would lie over the Play button in its middle (a toast told it at the opening)
+    if (player && player.clientHeight < 320) text = text.split('\n')[0]!;
     // above the desktop player's bar, else under the controls at the player's top; without a player, by the capsule
     const at = mode === 'bar' ? 'bottom:72px;right:12px' : player ? 'top:56px;right:8px'
       : group?.style.left ? 'top:calc(104px + env(safe-area-inset-top,0px));left:12px'
