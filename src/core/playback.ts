@@ -9,7 +9,7 @@ const PREP_MS = 1500; // the longest a ready video is held back at the switching
 const PREP_NEAR = 1.5; // s: a first phrase further ahead than this is not waited for, its audio comes in time
 
 export class Playback {
-  constructor(private readonly host: Pick<SessionHost, 'settings' | 'site' | 'setState' | 'note'>) {}
+  constructor(private readonly host: Pick<SessionHost, 'settings' | 'site' | 'setState' | 'note' | 'waiting'>) {}
 
   /** A volume we didn't set (see foreignVolume). tick() checks too: a frame can run before the volumechange
    *  event, and its ramp would start from the foreign value and hide it (the ~1/min blips seen in 0.2.11). */
@@ -95,6 +95,7 @@ export class Playback {
     s.startHold = false;
     if (!s.held) return;
     s.held = false;
+    this.host.waiting(null);
     s.video.play().catch(() => {});
   }
 
@@ -196,5 +197,8 @@ export class Playback {
       this.host.note(`hold: the video goes on after ${Date.now() - s.heldAt} ms, ${ahead.toFixed(1)} s are voiced ahead`);
       this.release(s);
     }
+    if (!s.held) return;
+    const why = s.statusText && /недоступн/i.test(s.statusText) ? '\n' + s.statusText : ''; // a model no node runs
+    this.host.waiting(`Чекаю озвучення: ${Math.floor(ahead)} з ${Math.ceil(holdNeed(s.holds, left))} с${why}`);
   }
 }

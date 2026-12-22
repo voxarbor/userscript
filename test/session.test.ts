@@ -90,6 +90,8 @@ function page(over: Partial<Settings> = {}) {
   const told: string[] = [];
   /** What the toasts offered to do. */
   const offers: ToastAction[] = [];
+  /** What the held video's note said, in order (null: taken away). */
+  const chips: (string | null)[] = [];
   const undelivered: (() => void)[] = [];
   const heldWindows: (() => void)[] = [];
   const heldOpens: (() => void)[] = [];
@@ -135,6 +137,7 @@ function page(over: Partial<Settings> = {}) {
       collectPage: async () => site.page,
     },
     setState: (state, text) => told.push(text ? `${state}: ${text}` : state),
+    waiting: (text) => chips.push(text),
     toast: (message, action) => {
       told.push('toast: ' + message);
       if (action) offers.push(action);
@@ -177,7 +180,7 @@ function page(over: Partial<Settings> = {}) {
   const audio = () => contexts[0]!;
   const sounds = () => audio().sources;
 
-  return { session: new VoiceoverSession(host), video, settings, server, site, asked, told, offers, contexts, notes, pass, frame, deliver, deliverWindow, deliverOpen, audio, sounds };
+  return { session: new VoiceoverSession(host), video, settings, server, site, asked, told, offers, chips, contexts, notes, pass, frame, deliver, deliverWindow, deliverOpen, audio, sounds };
 }
 
 test('switching on opens the video on the server and asks for its phrases, then asks as often as its state needs', async () => {
@@ -1660,4 +1663,22 @@ test('the one phrase of a ready video that never gets audio does not hold it for
   assert.equal(p.video.paused, true);
   await p.pass(3000);
   assert.equal(p.video.paused, false);
+});
+
+test('a held video says how far voicing has got, with a model no node runs, until it goes on', async () => {
+  const p = page();
+  Object.assign(p.server, { status: 'voicing', voicedUntil: 0.5, phrases: [phrase(9, 0.5, 90, false)] });
+  p.session.start();
+  await p.pass(0);
+  await p.frame(0);
+  assert.equal(p.chips.at(-1), 'Чекаю озвучення: 0 з 10 с');
+  p.server.voicedUntil = 6;
+  await p.pass(4000);
+  assert.equal(p.chips.at(-1), 'Чекаю озвучення: 6 з 10 с');
+  p.server.statusText = 'Голос «А» зараз недоступний: модель Б не запущена на жодному вузлі';
+  await p.pass(1000);
+  assert.equal(p.chips.at(-1), `Чекаю озвучення: 6 з 10 с\n${p.server.statusText}`);
+  p.server.voicedUntil = 10;
+  await p.pass(1100);
+  assert.deepEqual([p.video.paused, p.chips.at(-1)], [false, null]);
 });

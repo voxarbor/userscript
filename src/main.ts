@@ -47,6 +47,7 @@ function wire(adapter: SiteAdapter, platform: Platform & { reload(): Promise<voi
     api: server,
     site: adapter,
     setState: (state, text) => ui.setState(state, text),
+    waiting: (text) => ui.waiting(text),
     toast,
     refreshVoice: () => ui.refreshVoice(),
     voiceName: async (id: string): Promise<string> => (await ui.voices().catch((): Voice[] => [])).find((v) => v.id === id)?.label || id,

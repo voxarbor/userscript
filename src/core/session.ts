@@ -21,6 +21,8 @@ export interface SessionHost {
   readonly site: Pick<SiteAdapter, 'getVideo' | 'getVideoUrl' | 'inAd' | 'collectPage'>;
   /** What the voice-over does now, for the switch; text is its tooltip. */
   setState(state: SessionState, text?: string): void;
+  /** While the video is held for the voice-over: how far voicing has got, to be seen; null: it is not held. */
+  waiting(text: string | null): void;
   /** A line for the user; with an action, a button that does it. */
   toast(message: string, action?: ToastAction): void;
   /** The name of a voice to show, by its id (the id itself when it is not known). */
@@ -236,6 +238,7 @@ export class VoiceoverSession {
         // the viewer's own play over a hold (release() clears held before it plays): it plays on while there is voice
         if (s.held && !s.original) s.letPlay = 0;
         s.held = s.startHold = false; // a pause after it is theirs
+        this.host.waiting(null);
       }
       ctx.resume();
       this.playback.loop(s);
@@ -331,6 +334,7 @@ export class VoiceoverSession {
     // one the page has left, is not ours to start
     if (s.held && !s.startHold && !lost) s.video.play().catch(() => {});
     this.host.note('off');
+    this.host.waiting(null);
     this.host.setState('idle');
   }
 

@@ -2,6 +2,7 @@
 // the settings window.
 import type { Voice } from '../api/client';
 import type { SessionState } from '../core/types';
+import { el } from './dom';
 import { mainButton, showState, tuneButton } from './buttons';
 import { videoControls } from './controls';
 import type { UiHost } from './host';
@@ -17,6 +18,7 @@ export class Ui {
   readonly previews: Previews;
   // All voices change rarely: one request per connection (they are the server's answer to that token: another
   // account may have other voices), retried after a failure.
+  private chip: HTMLElement | null = null;
   private voicesReq: { token: string; list: Promise<Voice[]> } | null = null;
 
   constructor(private readonly host: UiHost) {
@@ -53,6 +55,26 @@ export class Ui {
   /** What the voice-over does now, on the switch: its colour, and text as its tooltip. */
   setState(state: SessionState, text?: string): void {
     if (this.made) showState(this.made.main, state, text);
+  }
+
+  /** The held video's note next to the buttons; null takes it away. Its own element in the player, not in the
+   *  buttons' row: a phone's row hides with YouTube's controls. It takes no presses and keeps its width. */
+  waiting(text: string | null): void {
+    if (!text || !this.made) return void this.chip?.remove();
+    const chip = (this.chip ??= el('div', { role: 'status' }));
+    const group = this.made.main.parentElement;
+    const mode = group?.dataset.vot;
+    const player = mode === 'float' ? null : this.host.site.getPlayer();
+    // above the desktop player's bar, else under the controls at the player's top; without a player, by the capsule
+    const at = mode === 'bar' ? 'bottom:72px;right:12px' : player ? 'top:56px;right:8px'
+      : group?.style.left ? 'top:calc(104px + env(safe-area-inset-top,0px));left:12px'
+        : 'bottom:calc(112px + env(safe-area-inset-bottom,0px));right:12px';
+    chip.style.cssText = `position:${player ? 'absolute' : 'fixed'};${at};z-index:60;width:230px;max-width:calc(100% - 16px);` +
+      'box-sizing:border-box;padding:6px 10px;border-radius:8px;background:rgba(0,0,0,.75);color:#fff;pointer-events:none;' +
+      'font:13px/1.35 Roboto,Arial,sans-serif;text-align:center;font-variant-numeric:tabular-nums;white-space:pre-line';
+    if (chip.textContent !== text) chip.textContent = text;
+    const into = player ?? document.body;
+    if (chip.parentNode !== into) into.append(chip);
   }
 
   refreshVoice(): void {
