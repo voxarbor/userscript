@@ -117,9 +117,12 @@ test('no audio yet: the video waits for the voice-over and goes on once it comes
   await o.main();
   await expect.poll(() => o.state(), { timeout: 10_000 }).toBe('Чекаю озвучення…');
   await expect.poll(() => o.page.evaluate(() => document.querySelector('video')!.paused)).toBe(true);
+  const note = o.page.getByRole('status').filter({ hasText: /^Чекаю озвучення: \d+ з \d+ с$/ });
+  await expect(note).toBeInViewport(); // on the screen of a computer and of both phones
   for (const p of server.phrases) p.voiced = true;
   await expect.poll(() => o.page.evaluate(() => document.querySelector('video')!.paused), { timeout: 10_000 }).toBe(false);
   await expect.poll(async () => (await o.starts()).length, { timeout: 10_000 }).toBeGreaterThan(0);
+  await expect(note).toHaveCount(0);
 });
 
 test('server restart: 503 and no answer while audio is here ahead pass quietly, then it is asked again', async ({ open, server }) => {
