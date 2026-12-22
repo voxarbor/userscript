@@ -237,8 +237,9 @@ export class VoiceoverSession {
     on('play', () => {
       note('play');
       if (!video.paused) {
-        // the viewer's own play over a hold (release() clears held before it plays): it plays on while there is voice
-        if (s.held && !s.original) s.letPlay = 0;
+        // the viewer's own play over a hold (release() clears held before it plays; an ad and the original's sample
+        // play the element by themselves): it plays on while there is voice
+        if (s.held && !s.original && !this.host.site.inAd(video)) s.letPlay = 0;
         s.held = s.startHold = false; // a pause after it is theirs
         this.host.waiting(null);
       }

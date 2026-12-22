@@ -1723,3 +1723,18 @@ test('a second voice pick the server does not take is told again', async () => {
   await p.pass(0);
   assert.equal(p.told.filter((t) => t === 'toast: Цей голос недоступний').length, 2);
 });
+
+test('an ad that plays itself over a hold is not the viewer’s Play: the video waits again after it', async () => {
+  const p = page();
+  Object.assign(p.server, { status: 'voicing', voicedUntil: 0, phrases: [phrase(9, 0, 90, false)] });
+  p.session.start();
+  await p.pass(0);
+  await p.frame(0);
+  assert.equal(p.video.paused, true);
+  p.site.ad = true;
+  void p.video.play();
+  await p.pass(0);
+  p.site.ad = false;
+  await p.frame(0.5);
+  assert.equal(p.video.paused, true);
+});

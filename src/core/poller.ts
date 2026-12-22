@@ -76,7 +76,7 @@ export class Poller {
     if (this.host.site.inAd(s.video)) {
       if (s.key && Date.now() - s.lastGet >= HEARTBEAT_MS) {
         s.lastGet = Date.now();
-        api.segments(s.key, s.at, false).catch(() => {}); // the next poll after the ad tells of a server that is away
+        api.segments(s.key, s.at, s.video.paused && !s.held).catch(() => {}); // the next poll after the ad tells of a server that is away
       }
       return this.kick(s, IDLE_MS);
     }
