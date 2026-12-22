@@ -11,8 +11,11 @@ const KEEP_BEHIND = 30; // phrases (and their audio) are kept this far behind th
 const KEEP_AHEAD = 160; // ... and this far ahead of it (a whole window)
 const HOLD_LOW = 1; // waitForVoice: pause when less voiced audio is ahead
 const HOLD_HIGH = 10; // ... and resume once this much is ready (owner: 20 s made the start too slow)
+const HOLD_MAX = 80; // every further hold asks twice as much, up to this: a slow model does not stop it every few seconds
+const RAN_OUT = 0.1; // s: the voiced audio has run out under a viewer who pressed Play over a hold
 const READY_SHARE = 0.8; // a video with this share of its phrases voiced in a voice is ready in it
 const STUCK_MS = 8000; // held this long with a voiced run further on: skip the phrase without audio
+const GIVE_UP_MS = 60_000; // held this long for the one phrase that lacks audio: it will not come (refused)
 const QUIET_AHEAD = 15; // s: a server away while this much audio is here ahead is asked again without a word
 const QUIET_MAX_MS = 180_000; // ... for this long at most
 const QUIET_RETRY_MS = [2000, 4000, 8000]; // then every RETRY_MS (poller.ts)
@@ -226,26 +229,45 @@ export function windowIncomplete(list: Phrase[], t: number, windowEnd: number): 
   return list.some((s) => !s.audio && s.end > t && s.start < windowEnd);
 }
 
-/** Voiced audio from the first voiced phrase after t on (skipping unvoiced phrases before it), counted from t:
- *  lets a long hold go on past one phrase the server got stuck on. */
+/** Voiced audio past the first phrase without audio at or after t, counted from t: lets a long hold go on past one
+ *  phrase the server got stuck on. 0 while nothing after it is voiced (the server is still on its way there). */
 export function voicedAfterGap(segments: Phrase[], t: number): number {
-  const first = [...segments].sort((a, b) => a.start - b.start).find((s) => s.audio && s.end > t);
-  return first ? Math.max(first.start, t) - t + bufferedAhead(segments, Math.max(first.start, t), null) : 0;
+  const sorted = [...segments].sort((a, b) => a.start - b.start).filter((s) => s.end > t);
+  const gap = sorted.findIndex((s) => !s.audio);
+  const next = gap < 0 ? undefined : sorted.slice(gap).find((s) => s.audio);
+  return next ? Math.max(next.start, t) - t + bufferedAhead(segments, Math.max(next.start, t), null) : 0;
+}
+
+/** The voiced audio a hold waits for: twice as much at every further hold of the run (holds: how many so far),
+ *  and never more than there is left (left: to the video's or the fetched window's end), so it always ends. */
+export function holdNeed(holds: number, left: number): number {
+  return Math.min(HOLD_HIGH * 2 ** Math.max(0, holds - 1), HOLD_MAX, left);
+}
+
+/** Whether a viewer who pressed Play over a hold may still play on: until the voiced audio that was there runs
+ *  out (had, ahead: before and now), or so much is ready that the usual rules can take over. */
+export function playsOn(had: number, ahead: number, need: number): boolean {
+  return ahead < need && !(had > RAN_OUT && ahead <= RAN_OUT);
 }
 
 /** What a video that must wait for the voice does at t: 'pause' while it plays with too little voiced audio
- *  ahead; 'release' once it is held and enough is ready, or it is held for long and enough is voiced past the
- *  phrase the server got stuck on; null: stay as it is. heldMs: how long it has been held. */
+ *  ahead; 'release' once it is held and enough (need) is ready, or it is held for long and enough is voiced past
+ *  the phrase the server got stuck on, or (lastMayFail: nothing more is being made for the video but that) the one
+ *  phrase without audio does not come at all; null: stay as it is. heldMs: how long it has been held. */
 export function holdStep(
-  now: { held: boolean; paused: boolean; ahead: number; heldMs: number },
+  now: { held: boolean; paused: boolean; ahead: number; heldMs: number; need?: number; left?: number; lastMayFail?: boolean },
   segments: Phrase[],
   t: number,
 ): 'pause' | 'release' | { skipUntil: number } | null {
-  if (!now.held) return !now.paused && now.ahead < HOLD_LOW ? 'pause' : null;
-  if (now.ahead >= HOLD_HIGH) return 'release';
+  const need = now.need ?? HOLD_HIGH;
+  if (!now.held) return !now.paused && now.ahead < Math.min(HOLD_LOW, need) ? 'pause' : null;
+  if (now.ahead >= need) return 'release';
   if (now.heldMs <= STUCK_MS) return null;
   const afterGap = voicedAfterGap(segments, t);
-  return afterGap >= HOLD_HIGH ? { skipUntil: t + afterGap } : null;
+  if (afterGap > 0 && afterGap >= Math.min(HOLD_HIGH, now.left ?? Infinity)) return { skipUntil: t + afterGap };
+  if (!now.lastMayFail || now.heldMs <= GIVE_UP_MS) return null;
+  const [lacking, more] = segments.filter((s) => !s.audio && s.end > t);
+  return lacking && !more ? { skipUntil: lacking.end } : null;
 }
 
 /** A phrase too far from the position `from` to keep: it ended over KEEP_BEHIND s before it or starts over KEEP_AHEAD s after. */

@@ -115,6 +115,10 @@ export class Run {
   held = false;
   startHold = false;
   heldAt = 0;
+  /** Holds since the start, the last seek or change of voices: each asks for more voiced audio than the one before. */
+  holds = 0;
+  /** The viewer pressed Play over a hold: the voiced audio ahead at the last tick; null: the usual rules. */
+  letPlay: number | null = null;
   /** After a long hold, play through the gap and the voiced run that justified skipping it. */
   skipUntil: number | null = null;
   /** The first phrases have come and the playback was asked whether to wait for their audio (once a run). */
@@ -228,7 +232,11 @@ export class VoiceoverSession {
     const on = (ev: string, fn: () => void): void => video.addEventListener(ev, fn, { signal: s.ac.signal });
     on('play', () => {
       note('play');
-      if (!video.paused) s.held = s.startHold = false; // the viewer's own play (release() clears held before it plays): a pause after it is theirs
+      if (!video.paused) {
+        // the viewer's own play over a hold (release() clears held before it plays): it plays on while there is voice
+        if (s.held && !s.original) s.letPlay = 0;
+        s.held = s.startHold = false; // a pause after it is theirs
+      }
       ctx.resume();
       this.playback.loop(s);
       if (s.toldPaused) s.lastGet = 0; // a GET without paused right away: the priority is back before the first phrase
@@ -245,6 +253,8 @@ export class VoiceoverSession {
       s.windowEnd = null;
       s.voicedUntil = null; // belongs to the old position until the refetch
       s.skipUntil = null;
+      s.holds = s.held ? 1 : 0;
+      s.letPlay = null;
       s.gen++;
       this.loader.pump(s); // a phrase already known at the new place: its audio is asked for without waiting for the window
       this.poller.kick(s, 0);
@@ -284,6 +294,7 @@ export class VoiceoverSession {
     // UK click on a paused video: start it once the voice is ready (release() calls play()).
     if (video.paused) {
       s.held = s.startHold = true;
+      s.holds = 1;
       s.heldAt = Date.now();
       this.host.setState('busy', s.waitText);
     }
@@ -352,6 +363,8 @@ export class VoiceoverSession {
     s.voices++;
     s.voicedUntil = null;
     s.skipUntil = null;
+    s.holds = s.held ? 1 : 0;
+    s.letPlay = null;
     this.playback.stopSources(s); // the voice before is not heard a moment longer: what sounds or waits to, stops
     s.done.clear();
     s.failed.clear();

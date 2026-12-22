@@ -1,7 +1,7 @@
 // What sounds: the phrases started at their times, the original's volume under them, and the video held back
 // while too little is voiced.
 import type { Segment } from '../api/client';
-import { bufferedAhead, due, fadeStop, firstToHear, foreignVolume, holdStep, isDucked, mustWait, nextStart, ramp, roomOf, shouldDuck, voiceAhead, windowIncomplete } from './scheduler';
+import { bufferedAhead, due, fadeStop, firstToHear, foreignVolume, holdNeed, holdStep, isDucked, mustWait, nextStart, playsOn, ramp, roomOf, shouldDuck, voiceAhead, windowIncomplete } from './scheduler';
 import type { Run, SessionHost } from './session';
 
 const DUCK_TIME = 0.25;
@@ -174,8 +174,18 @@ export class Playback {
     // or the window's end without one: the server's voiced_until does not count a stretch without phrases
     const horizon = s.status === 'voicing' || s.status === 'ready' ? s.windowEnd : null;
     const ahead = Math.max(voiceAhead(s.voicedUntil, s.list, t, horizon), horizon == null ? 0 : bufferedAhead(s.list, t, horizon));
-    const step = holdStep({ held: s.held, paused: s.video.paused, ahead, heldMs: Date.now() - s.heldAt }, s.list, t);
+    const left = Math.max(0, Math.min(s.video.duration || Infinity, s.windowEnd ?? Infinity) - t);
+    const need = holdNeed(s.holds, left);
+    if (s.letPlay !== null) {
+      const had = s.letPlay;
+      s.letPlay = ahead;
+      if (playsOn(had, ahead, need)) return;
+      s.letPlay = null;
+    }
+    const step = holdStep({ held: s.held, paused: s.video.paused, ahead, heldMs: Date.now() - s.heldAt, need, left,
+      lastMayFail: s.status === 'ready' || s.status === 'paused' }, s.list, t);
     if (step === 'pause') {
+      s.holds++;
       s.held = true;
       s.heldAt = Date.now();
       s.video.pause();

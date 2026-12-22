@@ -1586,3 +1586,78 @@ test('the last words before a video’s end are not held for what there is none 
   for (let t = 579; t < 589.5; t += 0.125) await p.frame(t);
   assert.equal(p.video.paused, false);
 });
+
+test('each further hold of a run waits for twice as much voiced audio, up to 80 s; a seek starts over', async () => {
+  const p = page();
+  Object.assign(p.server, { status: 'voicing', voicedUntil: 0, phrases: [phrase(9, 0, 700, false)] });
+  p.session.start();
+  await p.pass(0);
+  await p.frame(0);
+  let t = 0;
+  const holdFor = async (need: number): Promise<void> => {
+    assert.equal(p.video.paused, true);
+    p.server.voicedUntil = t + need - 0.5;
+    await p.pass(4000);
+    assert.equal(p.video.paused, true, `went on with less than ${need} s`);
+    p.server.voicedUntil = t + need;
+    await p.pass(1100);
+    assert.equal(p.video.paused, false, `still held with ${need} s`);
+    t += need;
+    await p.frame(t); // the voiced audio runs out
+  };
+  for (const need of [10, 20, 40, 80, 80]) await holdFor(need);
+  p.video.currentTime = t = 500;
+  p.server.voicedUntil = 500;
+  p.video.fire('seeking'); // held across the seek: that is the first hold again
+  await p.pass(1100);
+  await holdFor(10);
+});
+
+test('a hold never waits for more than is left of the video', async () => {
+  const p = page();
+  Object.assign(p.video, { duration: 605 });
+  Object.assign(p.server, { status: 'voicing', voicedUntil: 600, phrases: [phrase(9, 600, 604, false)] });
+  p.video.currentTime = 600;
+  p.session.start();
+  await p.pass(0);
+  await p.frame(600);
+  assert.equal(p.video.paused, true);
+  p.server.voicedUntil = 605;
+  p.server.phrases = [phrase(9, 600, 604)];
+  await p.pass(3100);
+  assert.equal(p.video.paused, false);
+});
+
+test('Play pressed by the viewer over a hold plays on until the voiced audio runs out', async () => {
+  const p = page();
+  Object.assign(p.server, { status: 'voicing', voicedUntil: 0, phrases: [phrase(9, 6, 70, false)] });
+  p.video.currentTime = 0;
+  p.server.phrases = [phrase(9, 0, 70, false)];
+  p.session.start();
+  await p.pass(0);
+  await p.frame(0);
+  assert.equal(p.video.paused, true);
+  void p.video.play(); // nothing is voiced yet: the original plays, not re-paused on the next frame
+  await p.pass(0);
+  await p.frame(1);
+  await p.frame(2);
+  assert.equal(p.video.paused, false);
+  p.server.voicedUntil = 8; // voicing gets there, and runs out again
+  await p.pass(3100);
+  await p.frame(5);
+  assert.equal(p.video.paused, false);
+  await p.frame(8);
+  assert.equal(p.video.paused, true);
+});
+
+test('the one phrase of a ready video that never gets audio does not hold it for ever', async () => {
+  const p = page();
+  Object.assign(p.server, { status: 'ready', voicedUntil: 0, phrases: [phrase(9, 0, 4, false)] });
+  p.session.start();
+  await p.pass(0);
+  await p.frame(0);
+  await p.pass(59_000);
+  assert.equal(p.video.paused, true);
+  await p.pass(3000);
+  assert.equal(p.video.paused, false);
+});

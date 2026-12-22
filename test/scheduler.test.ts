@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { originalLang, pickCaption, ukrainianDub } from '../src/adapters/youtube/captions';
-import { due, firstToHear, nextStart, roomOf, readyVoices, needFetch, bufferedAhead, ramp, shouldDuck, mustWait, isDucked, foreignVolume, nextToLoad, reusable, voiceAhead, voiceMode, windowIncomplete, voicedAfterGap, fadeStop, holdStep, outOfReach, preparedPercent, quietOutage, quietRetry } from '../src/core/scheduler';
+import { due, firstToHear, nextStart, roomOf, readyVoices, needFetch, bufferedAhead, ramp, shouldDuck, mustWait, isDucked, foreignVolume, nextToLoad, reusable, voiceAhead, voiceMode, windowIncomplete, voicedAfterGap, fadeStop, holdStep, holdNeed, playsOn, outOfReach, preparedPercent, quietOutage, quietRetry } from '../src/core/scheduler';
 import { groupVoices, voicedMark, fmtDur } from '../src/ui/format';
 
 const seg = (i: number, start: number, end: number, audio: string | null = `/v1/audio/${i}.opus`) => ({ i, start, end, uk: 'x', audio });
@@ -374,4 +374,21 @@ test('ducking checks buffers only for nearby phrases and ignores unloaded ones',
   assert.equal(shouldDuck([{ start: 0, end: 2 }, { start: 4, end: 6 }], [], 5,
     (x) => { calls.push(x.start); return false; }), false);
   assert.deepEqual(calls, [4]);
+});
+
+test('holdNeed: 10, 20, 40, 80 s by the hold, never more than what is left', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 9].map((n) => holdNeed(n, 150)), [10, 10, 20, 40, 80, 80]);
+  assert.equal(holdNeed(4, 33), 33);
+});
+
+test('playsOn: a viewer’s Play lasts until the voiced audio that was there runs out, or enough is ready', () => {
+  assert.equal(playsOn(0, 0, 10), true);
+  assert.equal(playsOn(3, 2.9, 10), true);
+  assert.equal(playsOn(0.2, 0, 10), false);
+  assert.equal(playsOn(9, 10, 10), false);
+});
+
+test('holdStep: nothing is skipped while the server has voiced nothing past the phrase it is on', () => {
+  const coming = [seg(0, 0, 12), seg(1, 12, 20, null)];
+  assert.equal(holdStep({ held: true, paused: true, ahead: 12, heldMs: 9000, need: 40 }, coming, 0), null);
 });
