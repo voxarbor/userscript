@@ -1738,3 +1738,159 @@ test('an ad that plays itself over a hold is not the viewer’s Play: the video 
   await p.frame(0.5);
   assert.equal(p.video.paused, true);
 });
+
+// ---- review of 0.11.6: add to test/session.test.ts (they use its page() and phrase()) ----
+/** A video played from `from` until the script holds it, and then left alone for ms. */
+async function heldFor(p: ReturnType<typeof page>, from: number, to: number, ms: number): Promise<void> {
+  p.video.currentTime = from;
+  Object.assign(p.video, { duration: 620 });
+  p.session.start();
+  await p.pass(0);
+  for (let t = from; t < to && !p.video.paused; t += 0.125) await p.frame(t);
+  assert.equal(p.video.paused, true, 'not held at all');
+  await p.pass(ms);
+}
+
+test('review 1 · two phrases that never get audio, close together, do not hold the video for ever', async () => {
+  for (const status of ['ready', 'voicing']) {
+    const p = page();
+    Object.assign(p.server, { status, voicedUntil: 19.8,
+      phrases: Array.from({ length: 70 }, (_, i) => phrase(i, i * 2, i * 2 + 1.8, i !== 10 && i !== 12)) });
+    await heldFor(p, 0, 40, 600_000);
+    assert.equal(p.video.paused, false, status);
+  }
+});
+
+test('review 1 · the last phrase refused by the person’s own model (the status stays «voicing») does not hold it', async () => {
+  const p = page();
+  Object.assign(p.server, { status: 'voicing', voicedUntil: 585, phrases: [phrase(1, 580, 585), phrase(2, 586, 590, false)] });
+  await heldFor(p, 579, 592, 600_000);
+  assert.equal(p.video.paused, false);
+});
+
+test('review 1 · the end of a video whose run stopped at a refused phrase (the status is «queued» at every poll)', async () => {
+  const p = page();
+  Object.assign(p.server, { status: 'queued', voicedUntil: 590, phrases: [phrase(1, 580, 585), phrase(2, 586, 590)] });
+  await heldFor(p, 579, 592, 600_000);
+  assert.equal(p.video.paused, false);
+});
+
+test('review 2 · a page that starts its video by itself is not the viewer’s Play over a hold', async () => {
+  const p = page();
+  p.video.paused = true;
+  Object.assign(p.server, { status: 'voicing', voicedUntil: 0, phrases: [phrase(9, 0, 90, false)] });
+  p.session.start();
+  void p.video.play(); // YouTube's autoplay, before the server has answered
+  await p.pass(0);
+  for (let t = 0; t < 5 && !p.video.paused; t += 0.125) await p.frame(t);
+  assert.equal(p.video.paused, true);
+});
+
+test('review 3 · a held video with 20 s here is let go after 30 s of an outage too', async () => {
+  const p = page();
+  Object.assign(p.server, { status: 'voicing', voicedUntil: 0, phrases: [phrase(9, 0, 90, false)] });
+  p.session.start();
+  await p.pass(0);
+  await p.frame(0);
+  let t = 0;
+  for (const need of [10, 20]) { // the third hold asks for 40 s
+    p.server.voicedUntil = t + need;
+    await p.pass(4000);
+    await p.frame(t += need);
+  }
+  Object.assign(p.server, { voicedUntil: 50, phrases: [phrase(1, 30, 40), phrase(2, 40, 50), phrase(9, 50, 90, false)] });
+  await p.pass(3000);
+  assert.equal(p.video.paused, true);
+  p.server.down = new ApiError(503, 'HTTP 503');
+  await p.pass(45_000);
+  assert.equal(p.video.paused, false);
+});
+
+test('review 4 · switched on again during an ad: the server is not told the viewer is at 0', async () => {
+  const p = page();
+  Object.assign(p.server, { phrases: [phrase(9, 1200, 1204)] });
+  p.video.currentTime = 1200;
+  p.session.start();
+  await p.pass(2000);
+  p.session.stop();
+  p.site.ad = true;
+  p.video.currentTime = 7;
+  p.asked.length = 0;
+  p.session.start();
+  await p.pass(3000);
+  assert.deepEqual(p.asked, []);
+});
+
+test('review 5 · a seek during a hold starts its waiting time over', async () => {
+  const p = page();
+  Object.assign(p.server, { status: 'ready', voicedUntil: 0, phrases: [phrase(1, 0, 40, false), phrase(2, 40, 90, false)] });
+  await heldFor(p, 0, 2, 70_000);
+  Object.assign(p.server, { voicedUntil: 600, phrases: [phrase(9, 600, 615, false)] });
+  p.video.currentTime = 600;
+  p.video.fire('seeking');
+  await p.pass(1100);
+  assert.equal(p.video.paused, true);
+});
+
+test('review 5 · a seek during a hold: phrases known further on do not let the video go before the new window is here', async () => {
+  const p = page();
+  Object.assign(p.server, { status: 'voicing', voicedUntil: 495, phrases: [phrase(8, 480, 490), phrase(9, 495, 530, false)] });
+  await heldFor(p, 480, 500, 0);
+  p.server.holdWindows = true;
+  await p.pass(1100);
+  p.video.currentTime = 420;
+  p.video.fire('seeking');
+  p.video.fire('timeupdate');
+  await p.pass(0);
+  assert.equal(p.video.paused, true);
+});
+
+test('review 6 · a held video the viewer drags to its end is not started over', async () => {
+  const p = page();
+  Object.assign(p.server, { status: 'voicing', voicedUntil: 0, phrases: [phrase(9, 0, 90, false)] });
+  await heldFor(p, 0, 2, 0);
+  let plays = 0;
+  p.video.play = () => Promise.resolve(void plays++);
+  Object.assign(p.video, { currentTime: 620, ended: true });
+  Object.assign(p.server, { voicedUntil: 620, phrases: [] });
+  p.video.fire('seeking');
+  await p.pass(1100);
+  assert.equal(plays, 0); // play() on an ended video starts it from 0
+});
+
+test('a refused phrase costs 8 s once: the next ones the server has passed by do not stop the video', async () => {
+  const p = page();
+  Object.assign(p.server, { status: 'ready', voicedUntil: 19.8,
+    phrases: Array.from({ length: 70 }, (_, i) => phrase(i, i * 2, i * 2 + 1.8, i !== 10 && i !== 14 && i !== 20)) });
+  await heldFor(p, 0, 30, 0);
+  await p.pass(7000);
+  assert.equal(p.video.paused, true);
+  await p.pass(2000);
+  assert.equal(p.video.paused, false);
+  for (let t = p.video.currentTime; t < 45; t += 0.125) {
+    await p.frame(t);
+    assert.equal(p.video.paused, false, `stopped at ${t}`);
+  }
+});
+
+test('a slow model still on its way is not given up on after 60 s', async () => {
+  const p = page();
+  Object.assign(p.server, { status: 'voicing', voicedUntil: 0, phrases: [phrase(1, 0, 40, false)] });
+  await heldFor(p, 0, 2, 0);
+  for (let until = 1; until <= 8; until++) { // 80 s, getting on all the time
+    p.server.voicedUntil = until;
+    await p.pass(10_000);
+  }
+  assert.equal(p.video.paused, true);
+});
+
+test('a held video switched off at its end is not started over', async () => {
+  const p = page();
+  Object.assign(p.server, { status: 'voicing', voicedUntil: 0, phrases: [phrase(9, 0, 90, false)] });
+  await heldFor(p, 0, 2, 0);
+  let plays = 0;
+  p.video.play = () => Promise.resolve(void plays++);
+  Object.assign(p.video, { ended: true });
+  p.session.stop();
+  assert.equal(plays, 0);
+});

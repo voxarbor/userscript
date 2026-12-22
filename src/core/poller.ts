@@ -74,7 +74,7 @@ export class Poller {
     // an ad plays in an opened video's place: the time is the ad's own, the server is not told it. A long ad still
     // has a heartbeat at the video's place, or the server takes the viewer for gone and stops the run
     if (this.host.site.inAd(s.video)) {
-      if (s.key && Date.now() - s.lastGet >= HEARTBEAT_MS) {
+      if (s.key && s.at !== null && Date.now() - s.lastGet >= HEARTBEAT_MS) {
         s.lastGet = Date.now();
         api.segments(s.key, s.at, s.video.paused && !s.held).catch(() => {}); // the next poll after the ad tells of a server that is away
       }
@@ -169,9 +169,9 @@ export class Poller {
       }
       s.downSince ??= Date.now();
       const ahead = this.ahead(s);
-      // held for a slow model, there is nothing ahead: a restart would let the video play on unvoiced
-      const held = s.held && !!s.key && Date.now() - s.downSince < HELD_OUTAGE_MS;
-      if (!s.offline && (held || quietOutage(ahead, Date.now() - s.downSince))) {
+      // a held video stays so through a restart (it would play on unvoiced), but no longer, whatever is here ahead
+      const down = Date.now() - s.downSince;
+      if (!s.offline && (s.held ? !!s.key && down < HELD_OUTAGE_MS : quietOutage(ahead, down))) {
         // a restart of the server: the audio here plays on, the person is told nothing (owner 2026-11-19)
         this.host.note(`the server did not answer (${e.message}): asked again quietly, ${ahead.toFixed(0)} s voiced ahead`);
         delay = quietRetry(s.downTries++, RETRY_MS);

@@ -14,7 +14,7 @@ const HOLD_HIGH = 10; // ... and resume once this much is ready (owner: 20 s mad
 const HOLD_MAX = 80; // every further hold asks twice as much, up to this: a slow model does not stop it every few seconds
 const RAN_OUT = 0.1; // s: the voiced audio has run out under a viewer who pressed Play over a hold
 const READY_SHARE = 0.8; // a video with this share of its phrases voiced in a voice is ready in it
-const STUCK_MS = 8000; // held this long with a voiced run further on: skip the phrase without audio
+export const STUCK_MS = 8000; // held this long with a voiced run further on: skip the phrase without audio
 const GIVE_UP_MS = 60_000; // held this long for the one phrase that lacks audio: it will not come (refused)
 const QUIET_AHEAD = 15; // s: a server away while this much audio is here ahead is asked again without a word
 const QUIET_MAX_MS = 180_000; // ... for this long at most
@@ -251,23 +251,29 @@ export function playsOn(had: number, ahead: number, need: number): boolean {
 }
 
 /** What a video that must wait for the voice does at t: 'pause' while it plays with too little voiced audio
- *  ahead; 'release' once it is held and enough (need) is ready, or it is held for long and enough is voiced past
- *  the phrase the server got stuck on, or (lastMayFail: nothing more is being made for the video but that) the one
- *  phrase without audio does not come at all; null: stay as it is. heldMs: how long it has been held. */
+ *  ahead; 'release' once it is held and enough (need) is ready; {skipUntil} when it stops waiting for a phrase that
+ *  is not coming (refused): held STUCK_MS with a voiced one past it (known: the window's list is all there is; else
+ *  enough must be voiced past it), or GIVE_UP_MS for the only one without audio; null: stay as it is. heldMs: how
+ *  long it has been held without getting on. gaveUp: a phrase was skipped in this run already, so one the server
+ *  has passed by (the next one is voiced) is not waited for at all. segments: sorted by start. */
 export function holdStep(
-  now: { held: boolean; paused: boolean; ahead: number; heldMs: number; need?: number; left?: number; lastMayFail?: boolean },
+  now: { held: boolean; paused: boolean; ahead: number; heldMs: number; need?: number; left?: number; known?: boolean;
+    gaveUp?: boolean },
   segments: Phrase[],
   t: number,
 ): 'pause' | 'release' | { skipUntil: number } | null {
   const need = now.need ?? HOLD_HIGH;
-  if (!now.held) return !now.paused && now.ahead < Math.min(HOLD_LOW, need) ? 'pause' : null;
+  const [lacking, more] = segments.filter((s) => !s.audio && s.end > t);
+  if (!now.held) {
+    if (now.paused || now.ahead >= Math.min(HOLD_LOW, need)) return null;
+    const passed = now.gaveUp && lacking && lacking.start - t < HOLD_LOW && segments[segments.indexOf(lacking) + 1]?.audio;
+    return passed ? { skipUntil: lacking.end } : 'pause';
+  }
   if (now.ahead >= need) return 'release';
   if (now.heldMs <= STUCK_MS) return null;
   const afterGap = voicedAfterGap(segments, t);
-  if (afterGap > 0 && afterGap >= Math.min(HOLD_HIGH, now.left ?? Infinity)) return { skipUntil: t + afterGap };
-  if (!now.lastMayFail || now.heldMs <= GIVE_UP_MS) return null;
-  const [lacking, more] = segments.filter((s) => !s.audio && s.end > t);
-  return lacking && !more ? { skipUntil: lacking.end } : null;
+  if (afterGap > 0 && (now.known || afterGap >= Math.min(HOLD_HIGH, now.left ?? Infinity))) return { skipUntil: t + afterGap };
+  return now.heldMs > GIVE_UP_MS && lacking && !more ? { skipUntil: lacking.end } : null;
 }
 
 /** A phrase too far from the position `from` to keep: it ended over KEEP_BEHIND s before it or starts over KEEP_AHEAD s after. */
