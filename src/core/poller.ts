@@ -14,6 +14,7 @@ const IDLE_MS = 1000; // when ready: only check the window edge
 const HEARTBEAT_MS = 60000; // a segments GET at least once a minute (owner): the server's idle cut is longer than that
 const RETRY_MS = 10000; // server unreachable
 const HELD_POLL_MS = 1000; // while the video waits for the voice-over: release it as soon as enough is voiced
+const HELD_OUTAGE_MS = 30000; // a held video stays held this long without the server: a restart takes about 20 s
 
 /** Who voices a video: the voice, how the speakers are voiced and the lead voices. */
 type Voices = Pick<Settings, 'voice' | 'mode' | 'leadMale' | 'leadFemale'>;
@@ -160,7 +161,9 @@ export class Poller {
       }
       s.downSince ??= Date.now();
       const ahead = this.ahead(s);
-      if (!s.offline && quietOutage(ahead, Date.now() - s.downSince)) {
+      // held for a slow model, there is nothing ahead: a restart would let the video play on unvoiced
+      const held = s.held && !!s.key && Date.now() - s.downSince < HELD_OUTAGE_MS;
+      if (!s.offline && (held || quietOutage(ahead, Date.now() - s.downSince))) {
         // a restart of the server: the audio here plays on, the person is told nothing (owner 2026-11-19)
         this.host.note(`the server did not answer (${e.message}): asked again quietly, ${ahead.toFixed(0)} s voiced ahead`);
         delay = quietRetry(s.downTries++, RETRY_MS);

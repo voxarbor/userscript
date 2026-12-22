@@ -1682,3 +1682,17 @@ test('a held video says how far voicing has got, with a model no node runs, unti
   await p.pass(1100);
   assert.deepEqual([p.video.paused, p.chips.at(-1)], [false, null]);
 });
+
+test('a held video stays held for 30 s of a server that does not answer, then plays on', async () => {
+  const p = page();
+  Object.assign(p.server, { status: 'voicing', voicedUntil: 0, phrases: [phrase(9, 0, 90, false)] });
+  p.session.start();
+  await p.pass(0);
+  await p.frame(0);
+  assert.equal(p.video.paused, true);
+  p.server.down = new ApiError(503, 'HTTP 503');
+  await p.pass(25_000);
+  assert.deepEqual([p.video.paused, p.told.some((t) => t.startsWith('offline'))], [true, false]);
+  await p.pass(20_000);
+  assert.deepEqual([p.video.paused, p.told.some((t) => t.startsWith('offline'))], [false, true]);
+});
