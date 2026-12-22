@@ -60,5 +60,6 @@ function onPress(b: HTMLElement, run: () => void): void {
 /** The switch tells the state by its colour; text is its tooltip (the usual hint without one). */
 export function showState(button: HTMLElement, state: SessionState, text?: string): void {
   button.style.color = COLORS[state];
-  button.title = text || 'Українська озвучка (правий клік: налаштування)';
+  button.ariaPressed = String(state === 'busy' || state === 'on' || state === 'offline'); // the colour, said
+  button.title = text || 'Українське озвучення (правий клік: налаштування)';
 }

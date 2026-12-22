@@ -118,7 +118,7 @@ export class Playback {
       v.pause();
     }
     s.prepTimer = setTimeout(() => this.tick(s), PREP_MS); // it goes on then whatever has come
-    this.host.setState('busy', 'Готуємо озвучку…');
+    this.host.setState('busy', 'Готуємо озвучення…');
     this.host.note(`prep: the video waits for the audio of phrase ${first.i} (it starts at ${first.start.toFixed(2)}, the video is at ${t.toFixed(2)})`);
   }
 

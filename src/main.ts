@@ -150,7 +150,7 @@ function wire(adapter: SiteAdapter, platform: Platform & { reload(): Promise<voi
     const before = kept(url);
     const mine = ++asking;
     looking = url;
-    ui.setState('busy', 'Запуск озвучки…');
+    ui.setState('busy', 'Запуск озвучення…');
     // the video is opened on the server only once the viewer has chosen (a viewer who cancels opens nothing)
     const offer = await readyOffer({ voiced: (u) => server.voiced(u), voices: () => ui.voices(S.voice) }, url, S, before);
     if (mine !== asking) return; // the page went to another video meanwhile (the button there is not kept busy)

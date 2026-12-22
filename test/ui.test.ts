@@ -152,7 +152,7 @@ test('the checkboxes show the settings and write a change at once', () => {
   installDom();
   const { h, told, settings, saved } = host();
   const controls = videoControls(h, async () => VOICES, () => {}).map(fake);
-  assert.deepEqual(texts(controls.slice(3, 5)), ['Приглушувати весь час', 'Пауза, поки озвучка не готова']);
+  assert.deepEqual(texts(controls.slice(3, 5)), ['Приглушувати весь час', 'Пауза, поки озвучення не готове']);
   const wait = controls[4]!.all('input')[0]!;
   assert.deepEqual([wait.type, wait.checked], ['checkbox', true]);
   wait.checked = false;
@@ -217,11 +217,11 @@ test('audit 8 · with no voice chosen the voices tab marks the one the server vo
 test('the switch shows the state, toggles on a click and opens the settings on a right click or a long press', () => {
   vi.useFakeTimers();
   const { ui, main, told, layers } = page();
-  assert.deepEqual([main.dataset.vot, main.style.color, main.title], ['main', '#fff', 'Українська озвучка (правий клік: налаштування)']);
-  ui.setState('busy', 'Чекаю озвучку…');
-  assert.deepEqual([main.style.color, main.title], ['#fc0', 'Чекаю озвучку…']);
+  assert.deepEqual([main.dataset.vot, main.style.color, main.title], ['main', '#fff', 'Українське озвучення (правий клік: налаштування)']);
+  ui.setState('busy', 'Чекаю озвучення…');
+  assert.deepEqual([main.style.color, main.title, main.ariaPressed], ['#fc0', 'Чекаю озвучення…', 'true']);
   ui.setState('on');
-  assert.deepEqual([main.style.color, main.title], ['#4e4', 'Українська озвучка (правий клік: налаштування)']);
+  assert.deepEqual([main.style.color, main.title], ['#4e4', 'Українське озвучення (правий клік: налаштування)']);
 
   main.fire('pointerdown');
   main.fire('pointerup', { pointerType: 'mouse' });
@@ -276,7 +276,7 @@ test('the settings window: three tabs, opened on «Основні», one window 
   assert.deepEqual(marked(tabs()), ['Мовці']);
   assert.equal(body.textContent, 'Завантаження…');
   await settle();
-  assert.equal(body.textContent, 'Увімкніть озвучку на відео, щоб побачити його мовців.'); // no voice-over is on
+  assert.equal(body.textContent, 'Увімкніть озвучення на відео, щоб побачити його мовців.'); // no voice-over is on
 
   assert.equal(layers()[0]!.fire('keydown', { key: 'a' }).stopped, true); // the site's hotkeys stay out
   assert.equal(layers().length, 1);
@@ -658,7 +658,7 @@ test('a voice for a speaker that the server refuses: the list goes back to the v
   list.fire('change');
   await settle();
   assert.equal(list.value, 'anna');
-  assert.match(card.textContent, /Не вдалося змінити голос: HTTP 403/);
+  assert.match(card.textContent, /Не вдалося змінити голос: сервер відмовив \(код 403\)/);
   assert.deepEqual(told, []); // the session is told of nothing
 
   down = false;
@@ -943,4 +943,16 @@ test('the voices are asked anew as the settings window opens and for an id not a
   p.tabs()[1]!.fire('click');
   await settle();
   assert.equal(asked, 4);
+});
+
+test('two lines for the user stand one above another, each announced, with a capital first letter', async () => {
+  vi.useFakeTimers();
+  const doc = installDom();
+  toast('перший');
+  toast('другий');
+  const [column] = doc.body.children;
+  assert.deepEqual([doc.body.children.length, column!.children.map((d) => [d.role, d.textContent])],
+    [1, [['status', 'VoxArbor UA: Перший'], ['status', 'VoxArbor UA: Другий']]]);
+  await vi.advanceTimersByTimeAsync(6000);
+  assert.equal(doc.body.children.length, 0);
 });

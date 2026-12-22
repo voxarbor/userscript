@@ -63,12 +63,12 @@ test('a lost answer is polled again; a refusal, an expired code and a refused re
     throw new Error('did not fail');
   };
   assert.equal(await failed([wait('access_denied')]), 'На сайті відмовлено');
-  assert.equal(await failed([wait('expired_token')]), 'Код застарів: натисніть «Увійти» ще раз');
-  assert.equal(await failed([new ApiError(403, 'HTTP 403')]), 'Не вдалося: HTTP 403');
+  assert.equal(await failed([wait('expired_token')]), 'Код застарів: натисніть «Підключити»');
+  assert.equal(await failed([new ApiError(403, 'HTTP 403')]), 'Не вдалося: сервер відмовив (код 403)');
   // the server's own words (message) when it gives them
   assert.equal(await failed([new ApiError(400, 'HTTP 400', '{"error":"access_denied","message":"Вхід скасовано на сайті"}')]), 'Вхід скасовано на сайті');
   // the code's time runs out while nobody answers: 20 s, polls every 5 s
-  assert.equal(await failed(Array(4).fill(wait('authorization_pending'))), 'Код застарів: натисніть «Увійти» ще раз');
+  assert.equal(await failed(Array(4).fill(wait('authorization_pending'))), 'Код застарів: натисніть «Підключити»');
 });
 
 test('full audit u6 · a server that restarts or asks to wait while the person confirms the code is polled on', async () => {

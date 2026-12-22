@@ -1,5 +1,5 @@
 // Small builders of the settings window: texts, the card grid, the ▶ button and the voice list.
-import type { VideoVoices, Voice } from '../api/client';
+import { plainError, type VideoVoices, type Voice } from '../api/client';
 import { type Child, el } from './dom';
 import { groupVoices, voicedMark } from './format';
 import { FIELD_CSS } from './styles';
@@ -7,7 +7,7 @@ import { FIELD_CSS } from './styles';
 export const note = (text: string): HTMLElement => el('div', { textContent: text, style: 'opacity:.7;font-size:13px;margin:6px 0' });
 export const heading = (text: string): HTMLElement => el('div', { textContent: text, style: 'font-weight:600;margin:18px 0 8px' });
 export const grid = (min: number, items: Child[]): HTMLElement =>
-  el('div', { style: `display:grid;grid-template-columns:repeat(auto-fill,minmax(${min}px,1fr));gap:8px` }, ...items);
+  el('div', { style: `display:grid;grid-template-columns:repeat(auto-fill,minmax(min(${min}px,100%),1fr));gap:8px` }, ...items);
 export const card = (style: string, ...kids: Child[]): HTMLElement => el('div', { style: 'display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;' +
   'background:rgba(255,255,255,.06);' + style }, ...kids);
 
@@ -23,7 +23,7 @@ export function playBtn(title: string, run: () => Promise<void>): HTMLButtonElem
       b.textContent = '▶';
     } catch (e) {
       b.textContent = '!';
-      b.title = title + ': ' + (e as Error).message;
+      b.title = title + ': ' + plainError(e);
     }
   });
   return b;

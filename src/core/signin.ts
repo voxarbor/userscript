@@ -1,11 +1,11 @@
 // «Увійти»: the script signs in by a code (the server's /v1/device/*, RFC 8628). It shows the code, opens the
 // site's «Підключити скрипт» on it, and polls until the person signed in there lets it in; the token comes in the
 // answer's body, never in an address.
-import { ApiError, type ServerApi } from '../api/client';
+import { ApiError, plainError, type ServerApi } from '../api/client';
 import { SERVER } from '../settings/store';
 
 const SLOWER_S = 5; // what a «slow_down» adds to the wait between polls
-const EXPIRED = 'Код застарів: натисніть «Увійти» ще раз';
+const EXPIRED = 'Код застарів: натисніть «Підключити»'; // the server's own words name no button of the script
 
 export interface SignInHost {
   readonly api: Pick<ServerApi, 'deviceCode' | 'deviceToken'>;
@@ -49,10 +49,10 @@ export async function signIn(host: SignInHost, name: string, shown: (code: strin
       const status = e instanceof ApiError ? e.status : null;
       if (error === 'slow_down' || status === 429) gap += SLOWER_S;
       else if (error === 'access_denied') throw new Error(said || 'На сайті відмовлено');
-      else if (error === 'expired_token') throw new Error(said || EXPIRED);
+      else if (error === 'expired_token') throw new Error(EXPIRED);
       // no answer, a restart (5xx) or «come later» (408): the code is still good, the polling goes on
       else if (error !== 'authorization_pending' && status !== 0 && status !== 408 && !(status !== null && status >= 500)) {
-        throw new Error(said || 'Не вдалося: ' + (e as Error).message);
+        throw new Error(said || 'Не вдалося: ' + plainError(e));
       }
     }
   }

@@ -180,14 +180,14 @@ function page(over: Partial<Settings> = {}) {
   const audio = () => contexts[0]!;
   const sounds = () => audio().sources;
 
-  return { session: new VoiceoverSession(host), video, settings, server, site, asked, told, offers, chips, contexts, notes, pass, frame, deliver, deliverWindow, deliverOpen, audio, sounds };
+  return { host, session: new VoiceoverSession(host), video, settings, server, site, asked, told, offers, chips, contexts, notes, pass, frame, deliver, deliverWindow, deliverOpen, audio, sounds };
 }
 
 test('switching on opens the video on the server and asks for its phrases, then asks as often as its state needs', async () => {
   const p = page();
   Object.assign(p.server, { status: 'translating', progress: 0.4 });
   p.session.start();
-  assert.deepEqual([p.session.on, p.session.key, p.told], [true, null, ['busy: Запуск озвучки…']]);
+  assert.deepEqual([p.session.on, p.session.key, p.told], [true, null, ['busy: Запуск озвучення…']]);
   await p.pass(0);
   assert.deepEqual(p.asked, [OPEN_A, 'GET k1 from 0']);
   assert.deepEqual([p.session.key, p.told.at(-1)], ['k1', 'busy: 40%']); // the tooltip: how much is prepared
@@ -390,7 +390,7 @@ test('«wait for the voice-over»: the video is paused with under a second voice
   await p.pass(0);
   assert.deepEqual([p.video.paused, p.told.at(-1)], [false, 'busy: 20%']);
   await p.frame(0);
-  assert.deepEqual([p.video.paused, p.told.at(-1), p.audio().state], [true, 'busy: Чекаю озвучку…', 'suspended']);
+  assert.deepEqual([p.video.paused, p.told.at(-1), p.audio().state], [true, 'busy: Чекаю озвучення…', 'suspended']);
 
   p.asked.length = 0;
   await p.pass(2875); // the poll that was already waiting
@@ -399,7 +399,7 @@ test('«wait for the voice-over»: the video is paused with under a second voice
   assert.equal(p.asked.length, 2);
   p.server.voicedUntil = 9.5;
   await p.pass(1000);
-  assert.deepEqual([p.video.paused, p.told.at(-1)], [true, 'busy: Чекаю озвучку…']);
+  assert.deepEqual([p.video.paused, p.told.at(-1)], [true, 'busy: Чекаю озвучення…']);
 
   p.server.voicedUntil = 10;
   await p.pass(1000);
@@ -466,7 +466,7 @@ test('switched on over a paused video, the voice-over starts the video once it i
   p.video.paused = true;
   Object.assign(p.server, { status: 'translating', progress: 0.5 });
   p.session.start();
-  assert.deepEqual(p.told, ['busy: Запуск озвучки…', 'busy: Чекаю озвучку…']);
+  assert.deepEqual(p.told, ['busy: Запуск озвучення…', 'busy: Чекаю озвучення…']);
   assert.equal(p.audio().state, 'suspended');
   await p.pass(0);
   assert.deepEqual(p.asked, [OPEN_A, 'GET k1 from 0']); // not «paused»
@@ -804,7 +804,7 @@ test('a refused token switches the voice-over off and shows the settings', async
   p.server.down = new ApiError(401, 'HTTP 401');
   p.session.start();
   await p.pass(0);
-  assert.deepEqual(p.told, ['busy: Запуск озвучки…', 'idle', 'token refused', 'toast: Скрипт не підключено: натисніть «Підключити»', 'settings']);
+  assert.deepEqual(p.told, ['busy: Запуск озвучення…', 'idle', 'token refused', 'toast: Скрипт не підключено: натисніть «Підключити»', 'settings']);
   await p.pass(60_000);
   assert.deepEqual([p.session.on, p.asked.length], [false, 1]);
 
@@ -813,7 +813,7 @@ test('a refused token switches the voice-over off and shows the settings', async
   other.site.reconnected = true;
   other.session.start();
   await other.pass(0);
-  assert.deepEqual(other.told, ['busy: Запуск озвучки…', 'idle', 'token refused']);
+  assert.deepEqual(other.told, ['busy: Запуск озвучення…', 'idle', 'token refused']);
 });
 
 test('a video the server gave up, or a request it refuses, switches the voice-over off with the reason', async () => {
@@ -839,7 +839,7 @@ test('a video the server gave up, or a request it refuses, switches the voice-ov
   refused.server.down = new ApiError(404, 'HTTP 404', '{"detail":"no such video"}');
   refused.session.start();
   await refused.pass(0);
-  assert.deepEqual(refused.told.slice(1), ['idle', 'error: Сервер відмовив (HTTP 404)', 'toast: Сервер відмовив (HTTP 404)']);
+  assert.deepEqual(refused.told.slice(1), ['idle', 'error: Сервер відмовив (код 404)', 'toast: Сервер відмовив (код 404)']);
   const told = page();
   told.server.down = new ApiError(403, 'HTTP 403', JSON.stringify({ detail: 'x', message: '<b>Відео\u202eзакрите</b>\n' + 'я'.repeat(300) }));
   told.session.start();
@@ -895,7 +895,7 @@ test('a server that asks to wait (429, 408) is asked again in ten seconds; the v
     p.server.down = new ApiError(status, 'HTTP ' + status);
     p.session.start();
     await p.pass(0);
-    assert.deepEqual([p.told.at(-1), p.session.on], ['offline: Сервер озвучки зайнятий, повторю за 10 с', true]);
+    assert.deepEqual([p.told.at(-1), p.session.on], ['offline: Сервер озвучення зайнятий, повторю за 10 с', true]);
     p.server.down = null;
     await p.pass(10_000);
     assert.deepEqual([p.asked, p.told.at(-1)], [[OPEN_A, OPEN_A, 'GET k1 from 0'], 'on: 100%']);
@@ -908,7 +908,7 @@ test('a server that does not answer: said so, asked again every ten seconds, and
   Object.assign(p.server, { status: 'voicing', down: new ApiError(0, 'network error') });
   p.session.start();
   await p.pass(0);
-  assert.deepEqual([p.told.at(-1), p.video.paused, p.session.on], ['offline: Сервер озвучки недоступний, повторю за 10 с', false, true]);
+  assert.deepEqual([p.told.at(-1), p.video.paused, p.session.on], ['offline: Сервер озвучення недоступний, повторю за 10 с', false, true]);
   for (let i = 0; i < 4; i++) await p.frame(i);
   assert.equal(p.video.volume, 1); // the original plays at its volume meanwhile
 
@@ -918,7 +918,7 @@ test('a server that does not answer: said so, asked again every ten seconds, and
   p.server.down = new ApiError(503, 'HTTP 503');
   await p.pass(1000);
   const again = OPEN_A.replace('"from":0', '"from":3'); // the video went on meanwhile
-  assert.deepEqual([p.asked, p.told.at(-1)], [[again], 'offline: Сервер озвучки недоступний, повторю за 10 с']);
+  assert.deepEqual([p.asked, p.told.at(-1)], [[again], 'offline: Сервер озвучення недоступний, повторю за 10 с']);
   Object.assign(p.server, { down: null, status: 'ready' });
   await p.pass(10_000);
   assert.deepEqual([p.asked.slice(1), p.told.at(-1)], [[again, 'GET k1 from 3'], 'on: 100%']);
@@ -1021,7 +1021,7 @@ test('a ready video is held back at the switching on until the audio of the phra
   p.video.currentTime = 12;
   p.session.start();
   await p.pass(0);
-  assert.deepEqual([p.video.paused, p.told.at(-1), p.audio().state], [true, 'busy: Готуємо озвучку…', 'suspended']);
+  assert.deepEqual([p.video.paused, p.told.at(-1), p.audio().state], [true, 'busy: Готуємо озвучення…', 'suspended']);
   await p.pass(400);
   assert.equal(p.video.paused, true);
   await p.deliver(); // the audio of the phrase at the video's place
@@ -1097,7 +1097,7 @@ test('switched on over a paused ready video: it starts when the first audio is h
   p.video.paused = true;
   p.session.start();
   await p.pass(0);
-  assert.deepEqual([p.video.paused, p.told.at(-1)], [true, 'busy: Готуємо озвучку…']);
+  assert.deepEqual([p.video.paused, p.told.at(-1)], [true, 'busy: Готуємо озвучення…']);
   await p.deliver();
   assert.equal(p.video.paused, false);
   assert.deepEqual(p.sounds().map((x) => x.started!.offset), [0]);
@@ -1306,7 +1306,7 @@ test('a server that goes away while audio is here ahead is asked again quietly; 
   p.server.down = new ApiError(0, 'network error');
   p.video.currentTime = 190; // little left here: the viewer would hear it
   await p.pass(3000);
-  assert.equal(p.told.at(-1), 'offline: Сервер озвучки недоступний, повторю за 10 с');
+  assert.equal(p.told.at(-1), 'offline: Сервер озвучення недоступний, повторю за 10 с');
 });
 
 test('full audit 71 · phrases asked for before a seek and answered after it do not drop what is kept at the new place', async () => {
@@ -1508,7 +1508,7 @@ test('a hold shows the server reason, follows changes and restores the fallback'
   assert.equal(p.told.at(-1), 'busy: Очікуємо вузол');
   p.server.statusText = null;
   await p.pass(1000);
-  assert.equal(p.told.at(-1), 'busy: Чекаю озвучку…');
+  assert.equal(p.told.at(-1), 'busy: Чекаю озвучення…');
 });
 
 test('a video already paused at start shows the first window reason', async () => {
@@ -1710,4 +1710,16 @@ test('a long ad is bridged by a heartbeat at the video’s place', async () => {
   p.asked.length = 0;
   await p.pass(125_000);
   assert.deepEqual(p.asked, ['GET k1 from 42', 'GET k1 from 42']);
+});
+
+test('a second voice pick the server does not take is told again', async () => {
+  const p = page();
+  const video = p.host.api.video;
+  p.host.api.video = async (body) => ({ ...(await video(body)), voice_refused: 'Цей голос недоступний' });
+  p.session.start();
+  await p.pass(0);
+  p.settings.voice = 'anna';
+  p.session.voicesChanged(true);
+  await p.pass(0);
+  assert.equal(p.told.filter((t) => t === 'toast: Цей голос недоступний').length, 2);
 });

@@ -115,7 +115,7 @@ test('no audio yet: the video waits for the voice-over and goes on once it comes
   for (const p of server.phrases) p.voiced = false;
   const o = await open('manual');
   await o.main();
-  await expect.poll(() => o.state(), { timeout: 10_000 }).toBe('Чекаю озвучку…');
+  await expect.poll(() => o.state(), { timeout: 10_000 }).toBe('Чекаю озвучення…');
   await expect.poll(() => o.page.evaluate(() => document.querySelector('video')!.paused)).toBe(true);
   for (const p of server.phrases) p.voiced = true;
   await expect.poll(() => o.page.evaluate(() => document.querySelector('video')!.paused), { timeout: 10_000 }).toBe(false);

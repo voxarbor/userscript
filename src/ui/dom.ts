@@ -1,3 +1,5 @@
+import { capital } from '../core/said';
+
 // The userscript builds its UI with DOM calls only: YouTube's pages enforce Trusted Types, so HTML from a string
 // is refused there (check.sh holds this).
 
@@ -100,23 +102,34 @@ export interface ToastAction {
   run: () => void;
 }
 
+let toasts: HTMLElement | null = null; // the column the lines stand in, one above another; gone when empty
+
 /** A line at the bottom of the page for six seconds; with an action, a button too and twelve seconds. */
 export function toast(message: string, action?: ToastAction): void {
-  const d = el('div', { textContent: 'VoxArbor UA: ' + message });
-  d.style.cssText = 'position:fixed;left:50%;bottom:80px;transform:translateX(-50%);z-index:2147483647;' +
-    'background:#222;color:#fff;padding:8px 14px;border-radius:6px;font:14px sans-serif;max-width:90vw;' +
+  const d = el('div', { role: 'status', textContent: 'VoxArbor UA: ' + capital(message) });
+  d.style.cssText = 'pointer-events:auto;background:#222;color:#fff;padding:8px 14px;border-radius:6px;font:14px sans-serif;' +
     'display:flex;gap:12px;align-items:center';
+  const gone = (): void => {
+    d.remove();
+    if (toasts && !toasts.childNodes.length) toasts.remove();
+  };
   if (action) {
     const b = el('button', { type: 'button', textContent: action.label });
     b.style.cssText = 'background:#ff8a00;color:#111;border:0;border-radius:4px;padding:6px 10px;font:600 13px sans-serif;' +
       'cursor:pointer;white-space:nowrap';
     b.addEventListener('click', () => {
-      d.remove();
+      gone();
       action.run();
     });
     d.append(b);
   }
-  shield(d);
-  overPage(d);
-  setTimeout(() => d.remove(), action ? 12000 : 6000);
+  if (!toasts?.isConnected) {
+    toasts = el('div');
+    toasts.style.cssText = 'position:fixed;left:50%;bottom:80px;transform:translateX(-50%);z-index:2147483647;' +
+      'display:flex;flex-direction:column;align-items:center;gap:8px;width:max-content;max-width:90vw;pointer-events:none';
+    shield(toasts);
+  }
+  toasts.append(d);
+  overPage(toasts); // again: a window opened since would lie over it
+  setTimeout(gone, action ? 12000 : 6000);
 }

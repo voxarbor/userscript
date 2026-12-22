@@ -64,7 +64,7 @@ export class Run {
   /** The server's words for the state of the video (status_text); null: the percentage is shown. */
   statusText: string | null = null;
   get waitText(): string {
-    return this.statusText || 'Чекаю озвучку…';
+    return this.statusText || 'Чекаю озвучення…';
   }
   /** The server keeps the video's voice for this person (voice_kept): they are not offered to switch it. */
   keep = false;
@@ -294,7 +294,7 @@ export class VoiceoverSession {
       this.playback.tick(s);
     });
     this.playback.loop(s);
-    this.host.setState('busy', 'Запуск озвучки…');
+    this.host.setState('busy', 'Запуск озвучення…');
     this.poller.kick(s, 0);
     // UK click on a paused video: start it once the voice is ready (release() calls play()).
     if (video.paused) {
@@ -362,6 +362,7 @@ export class VoiceoverSession {
     const s = this.run;
     if (!s) return;
     s.only = only;
+    s.keptTold = false; // a second pick that is not taken is told too
     if (pickedVoice) {
       s.wantSwitch = true;
       s.videoVoice = null;

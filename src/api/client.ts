@@ -49,6 +49,15 @@ export class ApiError extends Error {
   }
 }
 
+/** A failure in the person's words: the server's own when it gave them, else a plain sentence (never
+ *  «HTTP 422» or «network error»). */
+export function plainError(e: unknown): string {
+  if (!(e instanceof ApiError)) return (e as Error).message;
+  if (e.said) return e.said;
+  if (e.status) return `сервер відмовив (код ${e.status})`;
+  return e.message === 'timeout' ? 'сервер не відповів вчасно' : 'немає зв’язку із сервером';
+}
+
 /** Where the server is and who asks; read at every request, so a change in the settings acts at once. */
 export interface Access {
   server: string;

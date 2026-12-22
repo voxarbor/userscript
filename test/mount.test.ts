@@ -157,3 +157,14 @@ test('leaving an overlay releases its document listeners and hide timer', () => 
   assert.deepEqual(counts(), [0, 0, 0]);
   assert.equal(vi.getTimerCount(), 0);
 });
+
+test('the overlay capsule that is not seen takes no focus', () => {
+  vi.useFakeTimers();
+  const { mount, capsule } = youtube('/shorts/abc');
+  mount();
+  Object.assign(capsule(), { matches: () => false, contains: () => false }); // the fake page has no hover
+  assert.equal(capsule().inert, false);
+  vi.advanceTimersByTime(3500);
+  assert.equal(capsule().inert, true);
+  vi.useRealTimers();
+});

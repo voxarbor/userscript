@@ -82,6 +82,6 @@ export function videoControls(host: UiHost, voices: (has?: string) => Promise<Vo
     host.onVoicesChanged();
   });
   return [slider('origVolume', 'Оригінал'), slider('voiceVolume', 'Озвучка'), voice.row,
-    toggle('duckAlways', 'Приглушувати весь час'), toggle('waitForVoice', 'Пауза, поки озвучка не готова'),
+    toggle('duckAlways', 'Приглушувати весь час'), toggle('waitForVoice', 'Пауза, поки озвучення не готове'),
     el('label', { style: 'display:block;margin-top:6px' }, 'Голоси мовців', modes)];
 }

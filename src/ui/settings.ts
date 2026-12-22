@@ -1,7 +1,8 @@
 // The settings window. One wide window of a fixed size with tabs (owner): «Основні» (connection and video),
 // «Голоси», «Мовці»; only the tab body scrolls. Right click / long press on the button opens «Основні», the quick
 // panel «Голоси».
-import type { VideoVoices, Voice } from '../api/client';
+import { plainError, type VideoVoices, type Voice } from '../api/client';
+import { capital } from '../core/said';
 import { isDub } from '../settings/store';
 import { deviceName, signIn } from '../core/signin';
 import { el, modal, shield } from './dom';
@@ -45,6 +46,7 @@ export class SettingsWindow {
       const turn = ++shown;
       this.refreshVoice = undefined;
       for (const [tab, b] of buttons) {
+        b.ariaPressed = String(tab === id);
         b.style.background = tab === id ? '#f1f1f1' : 'none';
         b.style.color = tab === id ? '#0f0f0f' : '#fff';
       }
@@ -57,7 +59,7 @@ export class SettingsWindow {
         const made = await (id === 'voices' ? this.voicesTab(list, voiced) : this.speakersTab(list, voiced));
         if (turn === shown) body.replaceChildren(...made);
       } catch (e) {
-        if (turn === shown) body.replaceChildren(note('Не вдалося завантажити: ' + (e as Error).message));
+        if (turn === shown) body.replaceChildren(note('Не вдалося завантажити: ' + plainError(e)));
       }
     };
     for (const [id, name] of TABS) {
@@ -123,7 +125,7 @@ export class SettingsWindow {
       settings.debug = box.checked;
       this.host.store.save();
     });
-    return [note('Якщо озвучка мовчить або запізнюється: відтворіть проблему, натисніть «Копіювати журнал» і надішліть його. ' +
+    return [note('Якщо озвучення мовчить або запізнюється: відтворіть проблему, натисніть «Копіювати журнал» і надішліть його. ' +
       'У журналі час кожного кроку запуску; токена в ньому немає.'), copy,
       el('label', { style: 'display:flex;align-items:center;min-height:32px;margin-top:6px;cursor:pointer' }, box, 'Писати журнал у консоль браузера')];
   }
@@ -175,7 +177,7 @@ export class SettingsWindow {
       show(null);
     } catch (e) {
       this.signing = false;
-      show((e as Error).message);
+      show(capital(plainError(e)));
     }
   }
 
@@ -251,7 +253,7 @@ export class SettingsWindow {
   private async speakersTab(list: Voice[], voiced: VideoVoices | null): Promise<HTMLElement[]> {
     const { host, previews } = this;
     const key = host.videoKey();
-    if (!key) return [note('Увімкніть озвучку на відео, щоб побачити його мовців.')];
+    if (!key) return [note('Увімкніть озвучення на відео, щоб побачити його мовців.')];
     const r = await host.api.speakers(key);
     const label = (id: string): string => (list.find((v) => v.id === id) || { label: 'недоступний голос' }).label;
     const out: HTMLElement[] = [];
@@ -269,9 +271,9 @@ export class SettingsWindow {
         host.api.speakerVoice(key, sp.id, id || null).then(() => {
           chosen = id;
           host.onVoicesChanged(); // re-voiced from the viewer's position: refetch the window
-        }, (e: Error) => {
+        }, (e: unknown) => {
           sel.value = chosen; // the server kept the voice before: the list says so again
-          problem.textContent = 'Не вдалося змінити голос: ' + e.message;
+          problem.textContent = 'Не вдалося змінити голос: ' + plainError(e);
         });
       });
       return el('div', { style: 'padding:10px 12px;border-radius:8px;background:rgba(255,255,255,.06)' },

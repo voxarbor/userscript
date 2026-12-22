@@ -3,6 +3,9 @@
 // direction-changing characters, so it cannot pass for something else on the page either.
 const MOST = 200;
 
+/** A line with its first letter capital, as a sentence that stands alone is shown. */
+export const capital = (line: string): string => line.charAt(0).toUpperCase() + line.slice(1);
+
 /** The server's words as one line of at most MOST characters; null when it said nothing (or not a text). */
 export function said(text: unknown): string | null {
   if (typeof text !== 'string') return null;

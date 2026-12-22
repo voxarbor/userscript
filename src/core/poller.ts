@@ -4,9 +4,9 @@ import type { SegmentsOut, VideoIn, VideoOut } from '../api/client';
 import type { Settings } from '../settings/store';
 import type { Loader } from './loader';
 import type { Playback } from './playback';
-import { WINDOW_S } from '../api/client';
+import { plainError, WINDOW_S } from '../api/client';
 import { bufferedAhead, needFetch, outOfReach, preparedPercent, quietOutage, quietRetry, voiceMode, windowIncomplete } from './scheduler';
-import { said } from './said';
+import { capital, said } from './said';
 import type { Run, SessionHost } from './session';
 
 const POLL_MS = 3000; // while the video is not ready
@@ -163,7 +163,7 @@ export class Poller {
       const wait = e.status === 429 || e.status === 408; // the server (or a proxy before it) asks to come later
       if (e.fatal || (!wait && e.status !== undefined && e.status >= 400 && e.status < 500)) {
         this.stop(false); // a refused run's key is of no use to the next switching on
-        const words = e.fatal ? e.message : e.said || `Сервер відмовив (${e.message})`;
+        const words = e.fatal ? e.message : capital(plainError(thrown));
         this.host.setState('error', words);
         return this.host.toast(words);
       }
@@ -180,7 +180,7 @@ export class Poller {
       }
       s.offline = true;
       this.playback.release(s);
-      this.host.setState('offline', e.said || `Сервер озвучки ${wait ? 'зайнятий' : 'недоступний'}, повторю за 10 с`);
+      this.host.setState('offline', e.said || `Сервер озвучення ${wait ? 'зайнятий' : 'недоступний'}, повторю за 10 с`);
       delay = RETRY_MS;
     }
     s.busy = false;

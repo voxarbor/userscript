@@ -147,11 +147,13 @@ export class Controls {
       if (!g || g.dataset.vot !== 'overlay') return;
       g.style.opacity = '1';
       g.style.pointerEvents = '';
+      g.inert = false;
       clearTimeout(timer);
       timer = setTimeout(() => {
         if (g.matches(':hover') || g.contains(document.activeElement)) return show();
         g.style.opacity = '0';
         g.style.pointerEvents = 'none';
+        g.inert = true; // unseen, it takes no focus either
       }, 3500);
     };
     // Taps may land on a control layer outside the player (phones): listen on the page, keep those over the player.
