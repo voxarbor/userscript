@@ -382,7 +382,7 @@ test('with «turn down all the time» the original is quiet from the switching o
 
 test('«wait for the voice-over»: the video is paused with under a second voiced ahead and goes on with ten', async () => {
   const p = page();
-  Object.assign(p.server, { status: 'voicing', progress: 0.2, voicedUntil: 0.5 });
+  Object.assign(p.server, { status: 'voicing', progress: 0.2, voicedUntil: 0.5, phrases: [phrase(9, 0.5, 4, false)] });
   p.session.start();
   await p.pass(0);
   assert.deepEqual([p.video.paused, p.told.at(-1)], [false, 'busy: 20%']);
@@ -408,7 +408,7 @@ test('«wait for the voice-over»: the video is paused with under a second voice
 
 test('a held video goes on when waiting is switched off in the settings', async () => {
   const p = page();
-  Object.assign(p.server, { status: 'voicing', progress: 0.2, voicedUntil: 0 });
+  Object.assign(p.server, { status: 'voicing', progress: 0.2, voicedUntil: 0, phrases: [phrase(9, 0.5, 4, false)] });
   p.session.start();
   await p.pass(0);
   await p.frame(0);
@@ -1370,7 +1370,8 @@ test('full audit u2 · a video the viewer started and then paused themselves is 
 
 test('full audit u4 · a seek or a change of voices while the video waits for the voice-over does not let it go', async () => {
   const p = page();
-  Object.assign(p.server, { status: 'voicing', progress: 0.2, voicedUntil: 0.5 });
+  Object.assign(p.server, { status: 'voicing', progress: 0.2, voicedUntil: 0.5,
+    phrases: [phrase(9, 0.5, 4, false), phrase(10, 300, 304, false)] });
   p.session.start();
   await p.pass(0);
   await p.frame(0);
@@ -1492,7 +1493,8 @@ test('navigation before the site event drops late openings and windows', async (
 
 test('a hold shows the server reason, follows changes and restores the fallback', async () => {
   const p = page();
-  Object.assign(p.server, { status: 'voicing', windows: true, openingText: 'Модель FireRedTTS3 недоступна' });
+  Object.assign(p.server, { status: 'voicing', windows: true, openingText: 'Модель FireRedTTS3 недоступна',
+    phrases: [phrase(9, 0.5, 4, false)] });
   p.session.start();
   await p.frame(0);
   assert.equal(p.video.paused, true);
@@ -1550,4 +1552,37 @@ test('a video ready in the shared voice is waited for while the viewer’s own m
   await p.frame(0);
   assert.equal(p.video.paused, true);
   assert.equal(p.sounds().length, 0);
+});
+
+test('the tail of a video with no phrase left to voice does not hold it', async () => {
+  const p = page();
+  Object.assign(p.server, { status: 'voicing', voicedUntil: 600, phrases: [] });
+  p.video.currentTime = 600;
+  p.session.start();
+  await p.pass(0);
+  await p.frame(600);
+  await p.frame(600.1);
+  assert.equal(p.video.paused, false);
+});
+
+test('a silent stretch before the next phrase without audio plays on until that phrase', async () => {
+  const p = page();
+  Object.assign(p.server, { status: 'voicing', voicedUntil: 0, phrases: [phrase(1, 60, 64, false)] });
+  p.session.start();
+  await p.pass(0);
+  await p.frame(0);
+  await p.frame(0.1);
+  assert.equal(p.video.paused, false);
+  await p.frame(59.5);
+  assert.equal(p.video.paused, true);
+});
+
+test('the last words before a video’s end are not held for what there is none of', async () => {
+  const p = page();
+  Object.assign(p.server, { status: 'voicing', voicedUntil: 590, phrases: [phrase(1, 580, 585), phrase(2, 586, 590)] });
+  p.video.currentTime = 579;
+  p.session.start();
+  await p.pass(0);
+  for (let t = 579; t < 589.5; t += 0.125) await p.frame(t);
+  assert.equal(p.video.paused, false);
 });

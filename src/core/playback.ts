@@ -1,7 +1,7 @@
 // What sounds: the phrases started at their times, the original's volume under them, and the video held back
 // while too little is voiced.
 import type { Segment } from '../api/client';
-import { due, fadeStop, firstToHear, foreignVolume, holdStep, isDucked, mustWait, nextStart, ramp, roomOf, shouldDuck, voiceAhead, windowIncomplete } from './scheduler';
+import { bufferedAhead, due, fadeStop, firstToHear, foreignVolume, holdStep, isDucked, mustWait, nextStart, ramp, roomOf, shouldDuck, voiceAhead, windowIncomplete } from './scheduler';
 import type { Run, SessionHost } from './session';
 
 const DUCK_TIME = 0.25;
@@ -170,7 +170,10 @@ export class Playback {
     if (!waiting) return this.release(s);
     if (s.skipUntil !== null && t < s.skipUntil) return;
     s.skipUntil = null;
-    const ahead = voiceAhead(s.voicedUntil, s.list, t, s.status === 'voicing' || s.status === 'ready' ? s.windowEnd : null);
+    // where the whole list is known (voicing, ready), nothing is left to voice before its first phrase without audio,
+    // or the window's end without one: the server's voiced_until does not count a stretch without phrases
+    const horizon = s.status === 'voicing' || s.status === 'ready' ? s.windowEnd : null;
+    const ahead = Math.max(voiceAhead(s.voicedUntil, s.list, t, horizon), horizon == null ? 0 : bufferedAhead(s.list, t, horizon));
     const step = holdStep({ held: s.held, paused: s.video.paused, ahead, heldMs: Date.now() - s.heldAt }, s.list, t);
     if (step === 'pause') {
       s.held = true;
