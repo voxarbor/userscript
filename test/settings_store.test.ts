@@ -171,3 +171,10 @@ test('audit 10 · a store with no old «settings» value gets none written at a 
   store.saveConnection();
   assert.equal(platform.getValue('settings', null), null);
 });
+
+test('a dub kept as the voice by a script before is cleared as the settings are loaded', () => {
+  const platform = new MemoryPlatform();
+  platform.setValue('preferences', { voice: 'dub:0123456789ab', leadMale: 'dub:0123456789ab', leadFemale: 'anna' });
+  const S = new SettingsStore(platform).current;
+  assert.deepEqual([S.voice, S.leadMale, S.leadFemale], ['', '', 'anna']);
+});

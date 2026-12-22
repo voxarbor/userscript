@@ -83,11 +83,11 @@ function wire(adapter: SiteAdapter, platform: Platform & { reload(): Promise<voi
     onToggle: () => (session.on ? session.stop() : startChecked()),
     onVoiceVolume: () => session.voiceVolumeChanged(),
     onOriginal: (on) => session.original(on),
-    onVoicesChanged(pickedVoice) {
+    onVoicesChanged(pickedVoice, only) {
       const url = adapter.getVideoUrl();
-      if (url && (session.on || pickedVoice)) take(url, '');
-      if (url && pickedVoice && !session.on) pendingVoice = S.voice;
-      session.voicesChanged(pickedVoice);
+      if (url && (session.on || pickedVoice)) take(url, only ?? '');
+      if (url && pickedVoice && !session.on) pendingVoice = only ?? S.voice;
+      session.voicesChanged(pickedVoice, only ?? null);
     },
     openTab: (url) => platform.openTab(url),
     copy: (text) => platform.copy(text),
@@ -156,9 +156,10 @@ function wire(adapter: SiteAdapter, platform: Platform & { reload(): Promise<voi
     if (session.on) return;
     ui.setState('idle');
     if (adapter.getVideoUrl() !== url) return; // the viewer went on meanwhile
-    const picked = pendingVoice === S.voice;
+    const own = kept(url); // picked while the server was asked, too
+    const picked = pendingVoice !== null && pendingVoice === (own || S.voice);
     pendingVoice = null;
-    if (picked) return session.start(null, true);
+    if (picked) return session.start(own || null, true);
     if (!offer.ready.length) return session.start(before || null);
     journal.mark(`ready in other voices (${offer.ready.map((v) => v.voice).join(', ')}): the viewer is asked`);
     readyQuestion.ask(offer, (voice) => {

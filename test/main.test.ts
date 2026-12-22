@@ -129,3 +129,21 @@ test('picking a model before playback switches once on the next start', async ()
   await vi.advanceTimersByTimeAsync(1);
   assert.deepEqual(p.open().map((r) => JSON.parse(r.data!).switch), [true, false]);
 });
+
+test('picking a dub before playback voices this video with it and keeps the person’s own voice', async () => {
+  const p = await page();
+  const button = (text: string) => p.doc.body.all('button').find((b) => b.textContent === text)!;
+  p.doc.body.all('button').find((b) => b.dataset.vot === 'main')!.fire('contextmenu');
+  button('Голоси').fire('click');
+  p.answer(p.sent[0]!, [{ id: 'dub:0123456789ab', label: 'Диктор · FireRedTTS3', name: 'Диктор' }]);
+  await vi.advanceTimersByTimeAsync(1);
+  button('Диктор · FireRedTTS3').fire('click');
+  button('✕').fire('click');
+  p.toggle();
+  await vi.advanceTimersByTimeAsync(1);
+  const body = JSON.parse(p.open()[0]!.data!);
+  assert.deepEqual([body.voice, body.switch], ['dub:0123456789ab', true]);
+  const { scriptManager } = await import('../src/platform/gm');
+  const { SettingsStore } = await import('../src/settings/store');
+  assert.equal(new SettingsStore((await scriptManager())!).current.voice, 'Speaker_53');
+});

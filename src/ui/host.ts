@@ -21,8 +21,9 @@ export interface UiHost {
   onToggle(): void;
   /** The voice-over's volume was changed. */
   onVoiceVolume(): void;
-  /** Who voices the video was changed: the voice, the speakers' mode, a lead voice or one speaker's voice. */
-  onVoicesChanged(pickedVoice?: boolean): void;
+  /** Who voices the video was changed: the voice, the speakers' mode, a lead voice or one speaker's voice. only:
+   *  the voice picked is for this video alone (a dub) and is not among the settings. */
+  onVoicesChanged(pickedVoice?: boolean, only?: string): void;
   /** A speaker's own words are played from the video (on), or no longer: the voice-over stays out of them. */
   onOriginal(on: boolean): void;
   /** The script was connected or disconnected (another token, or none). */

@@ -71,6 +71,8 @@ export class SettingsStore {
   private preferences(): Omit<Settings, 'token' | 'account'> {
     const legacy = this.platform.getValue<Partial<Settings>>(LEGACY, {});
     const { token, account, ...preferences } = loadSettings(this.platform.getValue(PREFERENCES, legacy));
+    // a dub picked by a script before 0.11.6 was kept as everybody's voice: no other video has it
+    for (const key of ['voice', 'leadMale', 'leadFemale'] as const) if (isDub(preferences[key])) preferences[key] = '';
     return preferences;
   }
 

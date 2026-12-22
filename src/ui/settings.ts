@@ -213,10 +213,14 @@ export class SettingsWindow {
           'white-space:nowrap;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer' }),
         mark ? el('span', { textContent: mark.trim(), style: 'color:#8f8;font-size:13px' }) : '', play);
       c.addEventListener('click', (e) => {
-        if ((e.target as Element).closest('button') === play || (v.id === selected && v.id === settings.voice)) return; // ▶ only plays the sample
-        settings.voice = v.id;
-        host.store.save();
-        host.onVoicesChanged(true);
+        // ▶ only plays the sample; a dub is this video's alone and is never the settings' voice
+        if ((e.target as Element).closest('button') === play || (v.id === selected && (isDub(v.id) || v.id === settings.voice))) return;
+        if (isDub(v.id)) host.onVoicesChanged(true, v.id);
+        else {
+          settings.voice = v.id;
+          host.store.save();
+          host.onVoicesChanged(true);
+        }
         select(v.id);
       });
       shown.push([v, c]);

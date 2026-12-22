@@ -912,3 +912,17 @@ test('the lead voices offer everybody’s voices alone, and a stored lead of a m
   assert.deepEqual(options(male!).map((o) => o[1]), ['', 'borys']);
   assert.deepEqual([p.settings.leadMale, p.settings.leadFemale, p.saved().leadMale], ['', 'anna', '']);
 });
+
+test('a dub’s card is taken for this video alone: it is not saved as the person’s voice', async () => {
+  const picked: unknown[][] = [];
+  const p = page({ onVoicesChanged: (...args) => picked.push(args) });
+  p.h.api.voices = async () => [...VOICES, DUB];
+  p.settings.voice = 'borys';
+  p.ui.openSettings();
+  await settle();
+  p.tabs()[1]!.fire('click');
+  await settle();
+  const name = p.layers()[0]!.all('button').find((b) => b.textContent === DUB.label)!;
+  name.fire('click');
+  assert.deepEqual([picked, p.settings.voice], [[[true, DUB.id]], 'borys']);
+});

@@ -354,11 +354,12 @@ export class VoiceoverSession {
   }
 
   /** New voice while playing: drop unplayed buffers, re-POST with the voice (poll) and refetch the window. The
-   *  viewer chose in the settings, so a voice taken for this video alone no longer holds. */
-  voicesChanged(pickedVoice = false): void {
+   *  viewer chose in the settings, so a voice taken for this video alone no longer holds; only: they chose one
+   *  that is for this video alone (a dub). */
+  voicesChanged(pickedVoice = false, only: string | null = null): void {
     const s = this.run;
     if (!s) return;
-    s.only = null;
+    s.only = only;
     if (pickedVoice) {
       s.wantSwitch = true;
       s.videoVoice = null;
