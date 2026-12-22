@@ -134,16 +134,22 @@ export function shouldDuck<T extends Span>(segs: T[], items: Span[], t: number, 
   return items.some(near) || segs.some((x) => near(x) && (!loaded || loaded(x)));
 }
 
-/** Whether playback must wait for voiced audio: never once ready, failed or offline; a UK click on a paused
- *  video (startHold) waits from the start, waitForVoice once the window is known. */
+/** Whether playback must wait for voiced audio: never once failed or offline, nor on a ready video whose window is
+ *  all voiced (complete) — a person's own model may still lack what everybody's voice has; nor when nothing new is
+ *  made for this person (refused) and nobody is voicing. A UK click on a paused video (startHold) waits from the
+ *  start, waitForVoice once the window is known. */
 export function mustWait(now: {
   status?: string | null;
   offline?: boolean;
   startHold?: boolean;
   waitForVoice?: boolean;
   known?: boolean;
+  complete?: boolean;
+  refused?: boolean;
 }): boolean {
-  if (now.offline || now.status === 'ready' || now.status === 'error') return false;
+  if (now.offline || now.status === 'error') return false;
+  if (now.status === 'ready' && (now.complete || now.refused)) return false;
+  if (now.status === 'paused' && now.refused) return false;
   return !!now.startHold || (!!now.waitForVoice && !!now.known);
 }
 

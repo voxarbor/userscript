@@ -152,12 +152,18 @@ test('mustWait: waitForVoice waits only once the window is known', () => {
 });
 
 test('mustWait: never waits when ready, failed, offline or not asked to', () => {
-  assert.equal(mustWait(st({ startHold: true, status: 'ready' })), false);
+  assert.equal(mustWait(st({ startHold: true, status: 'ready', complete: true })), false);
   assert.equal(mustWait(st({ startHold: true, status: 'error' })), false);
   assert.equal(mustWait(st({ startHold: true, offline: true })), false);
   assert.equal(mustWait(st({})), false);
 });
 
+
+test('mustWait: a ready video whose window lacks audio is waited for, unless nothing is made for this person', () => {
+  assert.equal(mustWait(st({ waitForVoice: true, status: 'ready', complete: false })), true);
+  assert.equal(mustWait(st({ waitForVoice: true, status: 'ready', complete: false, refused: true })), false);
+  assert.equal(mustWait(st({ waitForVoice: true, status: 'paused', refused: true })), false);
+});
 
 test('isDucked: duckAlways keeps the original quiet between phrases, but not while offline', () => {
   assert.equal(isDucked({ always: true, offline: false, near: false }), true);

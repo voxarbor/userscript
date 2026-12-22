@@ -1540,3 +1540,14 @@ test('a remembered ready voice is not a new switch request', async () => {
   await p.pass(0);
   assert.equal(JSON.parse(p.asked[0]!.slice(5)).switch, false);
 });
+
+test('a video ready in the shared voice is waited for while the viewer’s own model lacks its phrases', async () => {
+  const p = page();
+  Object.assign(p.server, { status: 'ready', voicedUntil: 0,
+    phrases: [phrase(1, 0.5, 4, false), phrase(2, 4, 8, false), phrase(3, 8, 12, false)] });
+  p.session.start();
+  await p.pass(0);
+  await p.frame(0);
+  assert.equal(p.video.paused, true);
+  assert.equal(p.sounds().length, 0);
+});

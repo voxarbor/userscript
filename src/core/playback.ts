@@ -1,7 +1,7 @@
 // What sounds: the phrases started at their times, the original's volume under them, and the video held back
 // while too little is voiced.
 import type { Segment } from '../api/client';
-import { due, fadeStop, firstToHear, foreignVolume, holdStep, isDucked, mustWait, nextStart, ramp, roomOf, shouldDuck, voiceAhead } from './scheduler';
+import { due, fadeStop, firstToHear, foreignVolume, holdStep, isDucked, mustWait, nextStart, ramp, roomOf, shouldDuck, voiceAhead, windowIncomplete } from './scheduler';
 import type { Run, SessionHost } from './session';
 
 const DUCK_TIME = 0.25;
@@ -164,12 +164,13 @@ export class Playback {
   /** waitForVoice (or a UK click on a paused video): keep the video paused until ~10 s of voiced audio is ready. */
   private hold(s: Run, t: number): void {
     if (s.prep) return; // prepare() keeps the video for now
-    const waiting = mustWait({ status: s.status, offline: s.offline, startHold: s.startHold,
+    const complete = s.windowEnd != null && !windowIncomplete(s.list, t, s.windowEnd);
+    const waiting = mustWait({ status: s.status, offline: s.offline, startHold: s.startHold, complete, refused: !!s.refused,
       waitForVoice: this.host.settings.waitForVoice, known: !!s.key && (s.windowEnd != null || s.held) }); // held: a seek or other voices forget the window, not the wait
     if (!waiting) return this.release(s);
     if (s.skipUntil !== null && t < s.skipUntil) return;
     s.skipUntil = null;
-    const ahead = voiceAhead(s.voicedUntil, s.list, t, s.status === 'voicing' ? s.windowEnd : null);
+    const ahead = voiceAhead(s.voicedUntil, s.list, t, s.status === 'voicing' || s.status === 'ready' ? s.windowEnd : null);
     const step = holdStep({ held: s.held, paused: s.video.paused, ahead, heldMs: Date.now() - s.heldAt }, s.list, t);
     if (step === 'pause') {
       s.held = true;
