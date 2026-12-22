@@ -29,11 +29,14 @@ export class SettingsWindow {
     private readonly voices: () => Promise<Voice[]>,
     private readonly videoControls: (panel: SettingsWindow) => HTMLElement[],
     private readonly previews: Previews,
+    /** The window is being opened: the voices are asked for anew. */
+    private readonly opened: () => void,
   ) {}
 
   /** Opens the window on the tab, or turns the open window to it. */
   open(tab: TabId): void {
     if (this.win) return void this.win.show(tab);
+    this.opened();
     const body = el('div', { style: 'flex:1;overflow:auto;padding:0 22px 22px' });
     const bar = el('div', { style: 'display:flex;flex-wrap:wrap;gap:6px' });
     const buttons: [TabId, HTMLButtonElement][] = [];
@@ -250,7 +253,7 @@ export class SettingsWindow {
     const key = host.videoKey();
     if (!key) return [note('Увімкніть озвучку на відео, щоб побачити його мовців.')];
     const r = await host.api.speakers(key);
-    const label = (id: string): string => (list.find((v) => v.id === id) || { label: id }).label;
+    const label = (id: string): string => (list.find((v) => v.id === id) || { label: 'недоступний голос' }).label;
     const out: HTMLElement[] = [];
     if (r.mode === 'one') out.push(note('Відео озвучене одним голосом: мовці не розрізняються («Голоси мовців» на вкладці «Основні»).'));
     if (!r.speakers.length) out.push(note('Мовців ще не розпізнано.'));

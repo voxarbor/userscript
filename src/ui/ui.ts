@@ -17,20 +17,24 @@ export class Ui {
   private readonly settings: SettingsWindow;
   /** Samples and a speaker's own words: one player for the whole page (a new ▶ stops the one before). */
   readonly previews: Previews;
-  // All voices change rarely: one request per connection (they are the server's answer to that token: another
-  // account may have other voices), retried after a failure.
+  // The voices: asked for once for a connection (they are the server's answer to that token: another account may
+  // have other voices), anew when the settings window opens or an id is not among them; retried after a failure.
+  private missing = new Set<string>(); // ids already asked anew for: once each
   private chip: HTMLElement | null = null;
   private voicesReq: { token: string; list: Promise<Voice[]> } | null = null;
 
   constructor(private readonly host: UiHost) {
-    const voices = (): Promise<Voice[]> => this.voices();
+    const voices = (has?: string): Promise<Voice[]> => this.voices(has);
     const controls = (panel: QuickPanel | SettingsWindow): HTMLElement[] => videoControls(host, voices, () => {
       this.quick.close();
       this.settings.open('voices');
     }, panel);
     this.quick = new QuickPanel(host.site, controls, () => this.buttons()[1]);
     this.previews = new Previews(host);
-    this.settings = new SettingsWindow(host, voices, controls, this.previews);
+    this.settings = new SettingsWindow(host, voices, controls, this.previews, () => {
+      this.voicesReq = null;
+      this.missing.clear();
+    });
   }
 
   /** The buttons for the player, made when first asked for: the voice-over switch (idle), then «tune». */
@@ -95,8 +99,21 @@ export class Ui {
     this.quick.close();
   }
 
-  /** Every voice of the server, asked for once for the connection the script has now. */
-  voices(): Promise<Voice[]> {
+  /** Every voice of the server. has: a voice that should be among them (a model added since the list was had). */
+  voices(has?: string): Promise<Voice[]> {
+    const list = this.list();
+    if (!has) return list;
+    return list.then((voices) => {
+      if (voices.some((v) => v.id === has)) return voices;
+      if (!this.missing.has(has)) {
+        this.missing.add(has);
+        this.voicesReq = null;
+      }
+      return this.list();
+    });
+  }
+
+  private list(): Promise<Voice[]> {
     const { token } = this.host.store.current;
     if (this.voicesReq && this.voicesReq.token === token) return this.voicesReq.list;
     const asked = { token, list: this.host.api.voices() };

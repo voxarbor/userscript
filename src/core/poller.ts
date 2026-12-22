@@ -261,7 +261,7 @@ export class Poller {
     s.offered = true;
     void this.host.voiceName(now).then((name) => {
       if (s.stopped) return;
-      this.host.toast(`відео озвучено голосом «${name}»`, {
+      this.host.toast(name ? `відео озвучено голосом «${name}»` : 'відео озвучено іншим голосом', {
         label: 'Озвучити моїм голосом',
         run: () => {
           s.wantSwitch = true;

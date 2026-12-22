@@ -50,7 +50,7 @@ function wire(adapter: SiteAdapter, platform: Platform & { reload(): Promise<voi
     waiting: (text) => ui.waiting(text),
     toast,
     refreshVoice: () => ui.refreshVoice(),
-    voiceName: async (id: string): Promise<string> => (await ui.voices().catch((): Voice[] => [])).find((v) => v.id === id)?.label || id,
+    voiceName: async (id: string): Promise<string> => (await ui.voices(id).catch((): Voice[] => [])).find((v) => v.id === id)?.label || '',
     openSettings: () => ui.openSettings(),
     note: (what) => journal.mark(what),
     async tokenRefused(token): Promise<boolean> {
@@ -150,7 +150,7 @@ function wire(adapter: SiteAdapter, platform: Platform & { reload(): Promise<voi
     looking = url;
     ui.setState('busy', 'Запуск озвучки…');
     // the video is opened on the server only once the viewer has chosen (a viewer who cancels opens nothing)
-    const offer = await readyOffer({ voiced: (u) => server.voiced(u), voices: () => ui.voices() }, url, S, before);
+    const offer = await readyOffer({ voiced: (u) => server.voiced(u), voices: () => ui.voices(S.voice) }, url, S, before);
     if (mine !== asking) return; // the page went to another video meanwhile (the button there is not kept busy)
     looking = null;
     if (session.on) return;

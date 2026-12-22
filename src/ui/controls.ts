@@ -30,7 +30,7 @@ function voiceRow(onClick: () => void): { row: HTMLButtonElement; name: (text: s
 /** Video settings shared by the quick panel and the settings window; every control applies live (the session
  *  reads the settings every frame; unchecking waitForVoice also resumes a held video).
  *  voices(): every voice of the server. openVoices(): shows the «Голоси» tab. */
-export function videoControls(host: UiHost, voices: () => Promise<Voice[]>, openVoices: () => void,
+export function videoControls(host: UiHost, voices: (has?: string) => Promise<Voice[]>, openVoices: () => void,
   panel?: { refreshVoice?: () => void }): HTMLElement[] {
   const settings = host.store.current;
   const slider = (key: 'origVolume' | 'voiceVolume', label: string): HTMLElement => {
@@ -51,7 +51,7 @@ export function videoControls(host: UiHost, voices: () => Promise<Voice[]>, open
   const refresh = (): void => {
     const shown = current();
     voice.name(shown ? '…' : 'типовий голос сервера');
-    if (shown) voices().then((list) => {
+    if (shown) voices(shown).then((list) => {
       if (shown !== current()) return;
       const v = list.find((x) => x.id === shown);
       voice.name(v ? voiceLabel(v) : 'Голос недоступний');

@@ -50,7 +50,7 @@ async function asked(
       const v = voices.get(voice);
       return v ? [{ voice, share, label: v.label, sample: v.sample }] : []; // a voice the server no longer has
     });
-    return { ready: named, own: voices.get(S.voice)?.label ?? S.voice };
+    return { ready: named, own: voices.get(S.voice)?.label ?? 'мій голос' };
   } catch {
     return NOTHING;
   }

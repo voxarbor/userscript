@@ -45,7 +45,7 @@ export function voiceSelect(list: Voice[], voiced: VideoVoices | null, current: 
     og.append(...items.map(opt));
     kids.push(og);
   }
-  if (current && !list.some((v) => v.id === current)) kids.push(new Option(current, current, false, true));
+  if (current && !list.some((v) => v.id === current)) kids.push(new Option('Голос недоступний', current, false, true));
   sel.replaceChildren(...kids);
   sel.addEventListener('change', () => onChange(sel.value));
   return sel;

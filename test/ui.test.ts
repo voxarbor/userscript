@@ -110,7 +110,7 @@ test('the voice list without a choice selects «auto»; a chosen voice the serve
   assert.deepEqual(options(fake(voiceSelect(men, null, '', 'авто (за правилом сервера)', () => {}))),
     [['авто (за правилом сервера)', '', true], ['Борис', 'borys', false]]);
   const gone = fake(voiceSelect(men, null, 'old', 'авто', () => {}));
-  assert.deepEqual(options(gone), [['авто', '', false], ['Борис', 'borys', false], ['old', 'old', true]]);
+  assert.deepEqual(options(gone), [['авто', '', false], ['Борис', 'borys', false], ['Голос недоступний', 'old', true]]);
   assert.deepEqual(gone.all('optgroup').map((g) => g.label), ['Чоловічі']); // no empty groups
 });
 
@@ -925,4 +925,22 @@ test('a dub’s card is taken for this video alone: it is not saved as the perso
   const name = p.layers()[0]!.all('button').find((b) => b.textContent === DUB.label)!;
   name.fire('click');
   assert.deepEqual([picked, p.settings.voice], [[[true, DUB.id]], 'borys']);
+});
+
+test('the voices are asked anew as the settings window opens and for an id not among them', async () => {
+  installDom();
+  let asked = 0;
+  const p = page();
+  p.h.api.voices = async () => (++asked > 1 ? [...VOICES, MODEL_VOICE] : VOICES);
+  await p.ui.voices();
+  await p.ui.voices();
+  assert.equal(asked, 1);
+  assert.equal((await p.ui.voices('fire-m')).length, 4);
+  await p.ui.voices('gone');
+  await p.ui.voices('gone');
+  assert.equal(asked, 3); // once for an id the server has not got either
+  p.ui.openSettings();
+  p.tabs()[1]!.fire('click');
+  await settle();
+  assert.equal(asked, 4);
 });
