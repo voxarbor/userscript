@@ -120,6 +120,8 @@ function wire(adapter: SiteAdapter, platform: Platform & { reload(): Promise<voi
     const ok = platform.getValue<string[]>('ukDubOk', []);
     let dub = false;
     try {
+      // said at once, with nothing held: the server does not voice streams
+      if (url && adapter.live()) return toast('Прямі трансляції поки не підтримуються');
       dub = !!(url && !ok.includes(url) && adapter.ukrainianDub());
     } catch (e) {
       console.warn('VoxArbor UA: the check for a Ukrainian track failed', e); // never block the voice-over because of it

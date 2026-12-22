@@ -15,7 +15,7 @@ interface PageCaptionTrack {
 
 /** The player's response as the page keeps it: every part may be missing. */
 interface PlayerResponse {
-  videoDetails?: { videoId?: string; title?: string; lengthSeconds?: string; author?: string };
+  videoDetails?: { videoId?: string; title?: string; lengthSeconds?: string; author?: string; isLive?: boolean };
   captions?: { playerCaptionsTracklistRenderer?: { audioTracks?: AudioTrack[]; captionTracks?: PageCaptionTrack[] } };
   streamingData?: { adaptiveFormats?: AudioFormat[] };
 }
@@ -42,7 +42,7 @@ interface PlayerElement extends HTMLElement, PlayerApi {
 
 /** What the script reads of the player's response, as plain data of the script's own world. */
 export interface PlayerData {
-  videoDetails: { videoId?: string; title?: string; lengthSeconds?: string; author?: string };
+  videoDetails: { videoId?: string; title?: string; lengthSeconds?: string; author?: string; isLive?: boolean };
   captions: { playerCaptionsTracklistRenderer: { audioTracks: AudioTrack[]; captionTracks: CaptionTrack[] } };
   streamingData: { adaptiveFormats: AudioFormat[] };
 }
@@ -64,7 +64,7 @@ export function readPlayer(player: Player | null): PlayerData | null {
   const vd = pr.videoDetails || {};
   const cr = (pr.captions || {}).playerCaptionsTracklistRenderer || {};
   const data: PlayerData = {
-    videoDetails: { videoId: vd.videoId, title: vd.title, lengthSeconds: vd.lengthSeconds, author: vd.author },
+    videoDetails: { videoId: vd.videoId, title: vd.title, lengthSeconds: vd.lengthSeconds, author: vd.author, isLive: vd.isLive },
     captions: {
       playerCaptionsTracklistRenderer: {
         audioTracks: copied(cr.audioTracks, (a) => ({ audioTrackId: a.audioTrackId,
@@ -299,6 +299,11 @@ export async function collectPage(): Promise<Collected> {
     return { page: { ...page, subs: main.subs, subs_lang: main.lang, json3: main.json3, ...(tracks.length ? { tracks } : {}) }, via };
   }
   return { page: { ...page, subs_missing: hadOwn ? 'fetch_failed' : 'no_url' } };
+}
+
+/** The page's video is a stream on air now (a finished one is not). */
+export function isLiveStream(): boolean {
+  return !!player()?.data.videoDetails.isLive;
 }
 
 /** YouTube itself offers a Ukrainian audio track for this video (multi-language audio / dubbing). */

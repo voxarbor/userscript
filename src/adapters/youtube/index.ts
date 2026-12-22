@@ -1,7 +1,7 @@
 // YouTube (www and m.youtube.com, watch and shorts).
 import type { SiteAdapter } from '../types';
 import { Controls } from './mount';
-import { collectPage, hasUkrainianDub, pageVideoId } from './page';
+import { collectPage, hasUkrainianDub, isLiveStream, pageVideoId } from './page';
 
 /** A short on a computer plays in #shorts-player (#movie_player keeps the video before, hidden); on
  *  m.youtube.com #movie_player is the short's. */
@@ -29,6 +29,7 @@ export const youtubeAdapter: SiteAdapter = {
   },
   collectPage,
   ukrainianDub: hasUkrainianDub,
+  live: isLiveStream,
   getVideoUrl() {
     const id = pageVideoId(location);
     return id ? 'https://www.youtube.com/watch?v=' + id : null;

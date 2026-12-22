@@ -28,15 +28,14 @@ test('start: switching on opens the video where it plays and voices the phrases 
   expect(await o.state()).toBe('100%');
 });
 
-const EXPECTED: Record<FixtureName, Record<string, unknown>> = {
+const EXPECTED: Record<Exclude<FixtureName, 'live'>, Record<string, unknown>> = {
   manual: { video_id: 'wdpjv2enZLM', subs: 'manual', subs_lang: 'en-US' },
   auto: { video_id: 'fUgn8iImHmk', subs: 'asr', subs_lang: 'en' },
   none: { video_id: '7Vc4-FDGBxo', subs: null, subs_missing: 'no_tracks' },
-  live: { video_id: 'jfKfPfyJRdk', subs: null, subs_missing: 'no_tracks', duration: null },
   short: { video_id: 'qmXFT0FjvCw', subs: 'asr', subs_lang: 'en' },
 };
 
-for (const name of Object.keys(EXPECTED) as FixtureName[]) {
+for (const name of Object.keys(EXPECTED) as (keyof typeof EXPECTED)[]) {
   test(`captions without pressing CC: ${name}`, async ({ open, server }) => {
     server.pageNeeded = true;
     const o = await open(name);
@@ -53,6 +52,14 @@ for (const name of Object.keys(EXPECTED) as FixtureName[]) {
     expect(fx.captions.at(-1) ?? 'off').toBe('off'); // the viewer's captions as they were: off
   });
 }
+
+test('a live stream is not voiced: said at once, nothing opened or held', async ({ open, server }) => {
+  const o = await open('live');
+  await o.main();
+  await expect(o.page.getByText('Прямі трансляції поки не підтримуються')).toBeVisible();
+  expect(server.made(/^POST \/v1\/videos$/)).toEqual([]);
+  expect(await o.pauses()).toEqual([]);
+});
 
 test('captions the viewer has on stay on, and the player asks anew for them', async ({ open, server }) => {
   server.pageNeeded = true;

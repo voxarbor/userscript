@@ -11,6 +11,7 @@ vi.mock('../src/adapters/youtube/index', () => ({
     getVideo: () => document.querySelector('video'),
     getVideoUrl: () => 'https://www.youtube.com/watch?v=abcdefghijk',
     ukrainianDub: () => false,
+    live: () => !!(globalThis as { vxLive?: boolean }).vxLive,
     mountControls: (buttons: HTMLElement[]) => document.body.append(...buttons),
     wantsRemount: () => false,
     onNavigate: () => {},
@@ -157,4 +158,14 @@ test('a second copy of the script on the page mounts nothing and says so in one 
   assert.equal(p.doc.body.all('button').filter((b) => b.dataset.vot === 'main').length, 1);
   assert.equal(warn.mock.calls.length, 1);
   warn.mockRestore();
+});
+
+test('a live stream is said to be unsupported at once, and nothing is asked or held', async () => {
+  const p = await page();
+  vi.stubGlobal('vxLive', true);
+  p.toggle();
+  await vi.advanceTimersByTimeAsync(1);
+  assert.equal(p.sent.length, 0);
+  assert.match(p.doc.body.textContent, /Прямі трансляції поки не підтримуються/);
+  assert.equal(p.doc.found.video!.paused, false);
 });

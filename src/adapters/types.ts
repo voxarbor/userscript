@@ -13,6 +13,8 @@ export interface SiteAdapter {
   collectPage(): Promise<Collected>;
   /** The site itself offers a Ukrainian audio track for this video. */
   ukrainianDub(): boolean;
+  /** The video is a live stream on air: not voiced. */
+  live(): boolean;
   /** Puts the script's buttons into the page. -> the function that takes them out again */
   mountControls(buttons: HTMLElement[]): () => void;
   /** A better place for the buttons has appeared (asked every second). */
