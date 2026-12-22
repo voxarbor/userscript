@@ -2,7 +2,7 @@
 // everything src/main.ts pulls in. Names and formatting are kept, comments are left out to make the served file
 // smaller: the commented source is src/ in this repository.
 import { Buffer } from 'node:buffer';
-import { statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -53,5 +53,6 @@ const bundle = await build({
   legalComments: 'none',
   write: false,
 });
+mkdirSync(dirname(out), { recursive: true }); // a fresh clone has no dist/
 writeFileSync(out, header + '\n' + uncommented(bundle.outputFiles[0].text), { flush: true });
 console.log(`built dist/voxarbor.user.js (${statSync(out).size} bytes)`);
