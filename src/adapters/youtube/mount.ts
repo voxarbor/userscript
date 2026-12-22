@@ -6,7 +6,19 @@ type Mode = 'bar' | 'top' | 'overlay' | 'float';
 const isShorts = (): boolean => location.pathname.startsWith('/shorts/');
 /** A short on m.youtube.com: its see-through top bar and its overlay of gestures and buttons lie over the whole
  *  player, which is a stacking context of its own, so nothing in the player takes a touch (seen 2026-11-21). */
-const phoneShort = (): boolean => isShorts() && /^m\./.test(location.hostname || '');
+const onPhone = (): boolean => /^m\./.test(location.hostname || '');
+const phoneShort = (): boolean => isShorts() && onPhone();
+// s of a phone's video played without YouTube's row: the row is not coming, a capsule stands in. Longer than an ad,
+// which plays in the same element and has no row either (seen on m.youtube.com 2026-12-22).
+const NO_ROW_S = 60;
+
+/** How much of the player's video has been played, s. */
+function playedOf(player: HTMLElement | null): number {
+  const played = player?.querySelector('video')?.played;
+  let sum = 0;
+  for (let n = 0; played && n < played.length; n++) sum += played.end(n) - played.start(n);
+  return sum;
+}
 
 /** YouTube's own row of controls over the player's top right corner, when the page has one: m.youtube.com's on a
  *  video (it appears once the player has started), the right half of a short's on a computer. */
@@ -34,6 +46,7 @@ export class Controls {
   mount(buttons: HTMLElement[]): void {
     this.stopHide?.();
     const place = this.place();
+    if (!place) return this.group?.remove();
     const group = this.own(place.mode);
     for (const b of buttons) {
       if (place.mode === 'bar') {
@@ -61,6 +74,7 @@ export class Controls {
   wantsRemount(): boolean {
     if (!this.group) return false;
     const place = this.place();
+    if (!place) return this.group.isConnected;
     return this.group.dataset.vot !== place.mode || this.group.parentElement !== place.into;
   }
 
@@ -71,8 +85,9 @@ export class Controls {
     return isShorts() && !!this.group && this.group.dataset.vot === 'top';
   }
 
-  /** Where the buttons belong on the page as it is now: the capsule's mode and the element it is put into. */
-  private place(): { mode: Mode; into: HTMLElement; bar?: Element } {
+  /** Where the buttons belong on the page as it is now: the capsule's mode and the element it is put into; null:
+   *  nowhere yet. */
+  private place(): { mode: Mode; into: HTMLElement; bar?: Element } | null {
     // Desktop player: our buttons get their own capsule left of YouTube's right controls. The capsule carries
     // YouTube's own class, so the player's CSS gives it the same look, button sizes, hover pill and big-mode
     // sizes (other extensions looking for that class may find ours first).
@@ -88,6 +103,9 @@ export class Controls {
     // a tap like YouTube's own controls. No player: one floating capsule above YouTube's bottom bar.
     if (phoneShort()) return { mode: 'float', into: document.body };
     const player = this.player();
+    // A phone's video that is not started has no such row yet, and there is nothing to voice over: one set of
+    // buttons, in the row (owner 2026-12-22: a capsule stood there first, did nothing and then changed its look).
+    if (onPhone() && playedOf(player) < NO_ROW_S) return null;
     return player ? { mode: 'overlay', into: player } : { mode: 'float', into: document.body };
   }
 

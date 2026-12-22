@@ -93,20 +93,39 @@ test('a short on a computer: the buttons are in YouTube\'s own row over the play
   assert.equal(controls.panelAtTop(), false);
 });
 
-test('a phone: the buttons wait in a capsule over the player and move into the top row once the page has it', () => {
-  const { doc, watchPlayer, controls, mount, capsule } = youtube('/watch');
+test('a phone: no buttons until YouTube has its top row (once the video is started), then they are in it', () => {
+  const { doc, where, watchPlayer, controls, buttons, mount, capsule } = youtube('/watch');
+  Object.assign(where, { hostname: 'm.youtube.com' });
   doc.found[BAR] = null; // m.youtube.com has no such bar
+  Object.assign(watchPlayer, { querySelector: () => null });
   mount();
-  assert.deepEqual([capsule().parentElement, capsule().dataset.vot], [watchPlayer, 'overlay']);
+  assert.deepEqual([watchPlayer.children.length, buttons[0]!.isConnected], [1, false]); // only YouTube's own
   assert.equal(controls.wantsRemount(), false);
   const top = doc.createElement('div');
   top.append(doc.createElement('button'));
   doc.body.append(top);
   doc.found[TOP] = top;
-  assert.equal(controls.wantsRemount(), true);
   mount();
   assert.deepEqual([top.children[0], capsule().dataset.vot], [capsule(), 'top']);
   assert.equal(controls.wantsRemount(), false);
+  doc.found[TOP] = null; // the next video, not started: its page has no row again
+  assert.equal(controls.wantsRemount(), true);
+  mount();
+  assert.equal(buttons[0]!.isConnected, false);
+});
+
+test('a phone\'s video that plays on without YouTube\'s row: the capsule over the player stands in', () => {
+  const { doc, where, watchPlayer, mount, capsule } = youtube('/watch');
+  Object.assign(where, { hostname: 'm.youtube.com' });
+  doc.found[BAR] = null;
+  let end = 30; // an ad before the video
+  const played = { length: 1, start: () => 0, end: () => end };
+  Object.assign(watchPlayer, { querySelector: () => ({ played }) });
+  mount();
+  assert.equal(watchPlayer.children.length, 1);
+  end = 61;
+  mount();
+  assert.deepEqual([capsule().parentElement, capsule().dataset.vot], [watchPlayer, 'overlay']);
 });
 
 test('a short on a phone: a capsule over the page under YouTube\'s top bar, not in the player (its overlay lies over it)', () => {
