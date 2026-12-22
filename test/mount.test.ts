@@ -168,3 +168,13 @@ test('the overlay capsule that is not seen takes no focus', () => {
   assert.equal(capsule().inert, true);
   vi.useRealTimers();
 });
+
+test('a phone page whose player is not found still gets its buttons once its video has played', () => {
+  const { doc, where, buttons } = youtube('/watch');
+  Object.assign(where, { hostname: 'm.youtube.com' });
+  doc.found[BAR] = null;
+  doc.found['video.html5-main-video, video'] = Object.assign(doc.createElement('video'),
+    { played: { length: 1, start: () => 0, end: () => 61 } });
+  new Controls(() => null).mount(buttons as unknown as HTMLElement[]);
+  assert.deepEqual([buttons[0]!.isConnected, fake(buttons[0]!.parentElement).dataset.vot], [true, 'float']);
+});

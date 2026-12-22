@@ -12,9 +12,9 @@ const phoneShort = (): boolean => isShorts() && onPhone();
 // which plays in the same element and has no row either (seen on m.youtube.com 2026-12-22).
 const NO_ROW_S = 60;
 
-/** How much of the player's video has been played, s. */
+/** How much of the player's video (the page's main one without a player) has been played, s. */
 function playedOf(player: HTMLElement | null): number {
-  const played = player?.querySelector('video')?.played;
+  const played = (player ?? document).querySelector<HTMLVideoElement>('video.html5-main-video, video')?.played;
   let sum = 0;
   for (let n = 0; played && n < played.length; n++) sum += played.end(n) - played.start(n);
   return sum;
