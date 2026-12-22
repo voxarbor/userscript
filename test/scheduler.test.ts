@@ -402,3 +402,10 @@ test('playsOn: a viewer’s Play lasts until the voiced audio that was there run
   assert.equal(playsOn(0.2, 0, 10), false);
   assert.equal(playsOn(9, 10, 10), false);
 });
+
+test('holdStep: the voice\'s model is not running: nothing is skipped on its own, a voiced stretch further on changes nothing', () => {
+  const list = [0, 5, 10, 15].map((start, i) => ({ i, start, end: start + 4, audio: i === 3 ? 'a' : null }));
+  const now = { held: true, paused: true, ahead: 0, heldMs: 10 * 60_000, final: true };
+  assert.equal(holdStep({ ...now, down: true }, list, 0), null);
+  assert.deepEqual(holdStep(now, list, 0), { skipUntil: 4 });
+});

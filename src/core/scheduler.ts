@@ -269,8 +269,8 @@ export function holdStep(
   if (first && now.refused?.(first) && (now.held || first.start - t < HOLD_LOW)) return { skipUntil: first.end };
   if (!now.held) return 'pause';
   if (now.heldMs <= GIVE_UP_MS || !first) return null;
-  if (voicedAfterGap(segments, t) > 0) return { skipUntil: first.end };
   if (now.down) return null;
+  if (voicedAfterGap(segments, t) > 0) return { skipUntil: first.end };
   if (!more) return { skipUntil: first.end };
   return now.final ? { skipUntil: lacking[lacking.length - 1]!.end } : null;
 }
