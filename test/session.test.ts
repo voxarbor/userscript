@@ -1954,6 +1954,19 @@ test('second review 2 · a video still being translated, whose next captions are
   assert.equal(p.video.paused, true);
 });
 
+test('second review 3 · YouTube’s autoplay once the first phrases are known', async () => {
+  const p = page();
+  p.video.paused = true;
+  Object.assign(p.video, { played: { length: 0 } });
+  Object.assign(p.server, { status: 'voicing', voicedUntil: 0, phrases: [phrase(9, 0, 90, false)] });
+  p.session.start();
+  await p.pass(500); // the server has answered
+  void p.video.play();
+  await p.pass(0);
+  for (let t = 0; t < 5 && !p.video.paused; t += 0.125) await p.frame(t);
+  assert.equal(p.video.paused, true);
+});
+
 test('second review 4 · two refused phrases side by side, and two at the very end, do not hold the video for ever', async () => {
   for (const [from, refused] of [[0, [10, 11]], [120, [38, 39]]] as const) {
     const p = page();

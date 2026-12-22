@@ -247,7 +247,8 @@ export class VoiceoverSession {
         // the viewer's own play over a hold (release() clears held before it plays; an ad and the original's sample
         // play the element by themselves): it plays on while there is voice. Before the first phrases no hold has
         // been shown to press Play over: a page starting its video by itself, and the hold to come is the first one.
-        if (s.held && !s.prepped) s.holds = 0;
+        // (a video held from its switching on that has played nothing yet was started by its page, not the viewer)
+        if (s.held && (!s.prepped || (s.startHold && !video.played?.length))) s.holds = 0;
         else if (s.held && !s.original && !this.host.site.inAd(video)) s.letPlay = 0;
         s.held = s.startHold = false; // a pause after it is theirs
         this.host.waiting(null);
