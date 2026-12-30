@@ -79,6 +79,7 @@ function wire(adapter: SiteAdapter, platform: Platform & { reload(): Promise<voi
     site: adapter,
     videoKey: () => session.key,
     videoVoice: () => session.voice,
+    takenVoice: () => kept(adapter.getVideoUrl()) || null,
     audio: samples,
     onToggle: () => (session.on ? session.stop() : startChecked()),
     onVoiceVolume: () => session.voiceVolumeChanged(),

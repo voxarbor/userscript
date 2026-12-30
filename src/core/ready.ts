@@ -43,14 +43,19 @@ async function asked(
   // no voice of their own: nothing to voice it anew in, the server gives the video as it has it
   if (kept !== undefined || !S.voice || S.mode === 'two' || S.mode === 'each') return NOTHING;
   try {
-    const ready = readyVoices((await api.voiced(url)).voices, S.voice);
-    if (!ready.length) return NOTHING;
+    const at = await api.voiced(url);
+    // whole: told to a viewer without a node, with names and samples; a dub among them is not in the voice list
+    const whole = at.ready ?? [];
+    const shared = whole.length ? [] : readyVoices(at.voices, S.voice);
+    if (whole.length ? whole.some((v) => v.id === S.voice) : !shared.length) return NOTHING;
     const voices = new Map((await api.voices()).map((v) => [v.id, v]));
-    const named = ready.flatMap(({ voice, share }) => {
-      const v = voices.get(voice);
-      return v ? [{ voice, share, label: v.label, sample: v.sample }] : []; // a voice the server no longer has
-    });
-    return { ready: named, own: voices.get(S.voice)?.label ?? 'мій голос' };
+    const ready = whole.length
+      ? whole.map(({ id, label, sample }) => ({ voice: id, share: 1, label, sample }))
+      : shared.flatMap(({ voice, share }) => {
+        const v = voices.get(voice);
+        return v ? [{ voice, share, label: v.label, sample: v.sample }] : []; // a voice the server no longer has
+      });
+    return { ready, own: voices.get(S.voice)?.label ?? 'мій голос' };
   } catch {
     return NOTHING;
   }

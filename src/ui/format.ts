@@ -2,7 +2,7 @@
 
 import type { Voice as ServerVoice } from '../api/client';
 
-export function voiceLabel(v: ServerVoice): string {
+export function voiceLabel(v: Pick<ServerVoice, 'id' | 'label'> & { name?: string }): string {
   return v.label && v.label !== v.id ? v.label : v.name || v.id;
 }
 

@@ -52,7 +52,13 @@ async function page() {
     request.onload({ status, responseText: JSON.stringify(body), response: null });
   const toggle = () => doc.body.all('button').find((b) => b.dataset.vot === 'main')!.fire('click');
   const open = () => sent.filter((r) => r.method === 'POST' && r.url.endsWith('/v1/videos'));
-  return { answer, doc, open, sent, toggle, onConnectionRead: (run: () => void) => { duringRead = run; } };
+  const asked = (path: string) => sent.filter((r) => r.url.includes(path));
+  // what the settings window asks about the page's video; by default nothing is offered
+  const about = async (offer: object = {}) => {
+    for (const r of asked('/v1/voiced?')) answer(r, { video_key: 'k1', voices: {}, ...offer });
+    await vi.advanceTimersByTimeAsync(1);
+  };
+  return { about, answer, asked, doc, open, sent, toggle, onConnectionRead: (run: () => void) => { duringRead = run; } };
 }
 
 test('№54 · «Озвучити новим» передає switch=true у першому POST з власним голосом', async () => {
@@ -117,7 +123,8 @@ test('picking a model before playback switches once on the next start', async ()
   const button = (text: string) => p.doc.body.all('button').find((b) => b.textContent === text)!;
   p.doc.body.all('button').find((b) => b.dataset.vot === 'main')!.fire('contextmenu');
   button('Голоси').fire('click');
-  p.answer(p.sent[0]!, [{ id: 'even', label: 'Even · FireRedTTS3', model: 'fireredtts3', name: 'Even' }]);
+  await p.about();
+  p.answer(p.asked('/v1/voices')[0]!, [{ id: 'even', label: 'Even · FireRedTTS3', model: 'fireredtts3', name: 'Even' }]);
   await vi.advanceTimersByTimeAsync(1);
   button('Even').fire('click');
   button('✕').fire('click');
@@ -136,7 +143,8 @@ test('picking a dub before playback voices this video with it and keeps the pers
   const button = (text: string) => p.doc.body.all('button').find((b) => b.textContent === text)!;
   p.doc.body.all('button').find((b) => b.dataset.vot === 'main')!.fire('contextmenu');
   button('Голоси').fire('click');
-  p.answer(p.sent[0]!, [{ id: 'dub:0123456789ab', label: 'Диктор · FireRedTTS3', name: 'Диктор' }]);
+  await p.about();
+  p.answer(p.asked('/v1/voices')[0]!, [{ id: 'dub:0123456789ab', label: 'Диктор · FireRedTTS3', name: 'Диктор' }]);
   await vi.advanceTimersByTimeAsync(1);
   button('Диктор · FireRedTTS3').fire('click');
   button('✕').fire('click');
@@ -168,4 +176,22 @@ test('a live stream is said to be unsupported at once, and nothing is asked or h
   assert.equal(p.sent.length, 0);
   assert.match(p.doc.body.textContent, /Прямі трансляції поки не підтримуються/);
   assert.equal(p.doc.found.video!.paused, false);
+});
+
+test('a ready voice picked before playback is this video’s alone: asked for at the start, the person’s voice kept', async () => {
+  const p = await page();
+  const button = (text: string) => p.doc.body.all('button').find((b) => b.textContent === text)!;
+  p.doc.body.all('button').find((b) => b.dataset.vot === 'main')!.fire('contextmenu');
+  button('Голоси').fire('click');
+  p.answer(p.asked('/v1/voices')[0]!, [{ id: 'anna', label: 'Анна', name: 'anna' }]);
+  await p.about({ ready: [{ id: 'anna', label: 'Анна', gender: 'female', sample: '/a' }] });
+  button('Анна').fire('click');
+  button('✕').fire('click');
+  p.toggle();
+  await vi.advanceTimersByTimeAsync(1);
+  const body = JSON.parse(p.open()[0]!.data!);
+  assert.deepEqual([body.voice, body.mode, body.switch], ['anna', 'one', true]);
+  const { scriptManager } = await import('../src/platform/gm');
+  const { SettingsStore } = await import('../src/settings/store');
+  assert.equal(new SettingsStore((await scriptManager())!).current.voice, 'Speaker_53');
 });

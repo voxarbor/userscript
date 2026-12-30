@@ -14,10 +14,23 @@ export type SegmentsOut = Schemas['SegmentsOut'];
 /** One phrase: its place in the video, its texts and the path of its audio once voiced. */
 export type Segment = Schemas['SegmentOut'];
 export type Voice = Schemas['VoiceOut'];
+/** A voice offered for one video: one the whole video is voiced in, or one it can be voiced in anew. */
+export type OfferedVoice = Schemas['ReadyOut'];
+/** What a viewer without a node of their own is told of a video besides; absent or empty for everybody else.
+ *  anew and anew_refused (why it cannot be voiced anew) come with a later server: typed by hand until the
+ *  published API has them. */
+export interface Offer {
+  ready?: OfferedVoice[];
+  anew?: OfferedVoice[];
+  anew_refused?: string | null;
+}
 /** How many phrases of a video each voice has voiced. */
-export type VideoVoices = Schemas['VideoVoicesOut'];
+export type VideoVoices = Omit<Schemas['VideoVoicesOut'], 'ready'> & Offer;
 /** The voices a video has audio in already, each with the share of the video's phrases voiced in it. */
-export type Voiced = Schemas['VoicedOut'];
+export type Voiced = Omit<Schemas['VoicedOut'], 'ready'> & Offer;
+
+/** The server offers this viewer voices of the video's own, in place of the usual list. */
+export const hasOffer = (o: Offer | null): boolean => !!(o?.ready?.length || o?.anew?.length || o?.anew_refused);
 export type SpeakersView = Schemas['SpeakersViewOut'];
 export type SpeakerView = Schemas['SpeakerViewOut'];
 /** «Увійти»: the codes of a sign-in (the device code is the script's secret, the user code the person sees). */

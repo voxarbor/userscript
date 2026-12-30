@@ -218,3 +218,25 @@ test('a model card switches by voice id and the open tab follows the voice the s
   await expect(even).toHaveAttribute('aria-pressed', 'false');
   await expect(o.page.getByRole('button', { name: 'Історик', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('a viewer without a node: the two groups, a ready voice taken mid-video for this video alone', async ({ open, server }) => {
+  const offered = (id: string, label: string) => ({ id, label, gender: 'female', sample: `/v1/voices/${id}/sample.opus` });
+  server.offer = { ready: [offered('anna', 'Анна')], anew: [offered('male-anew', 'Чоловічий')] };
+  const o = await open('manual');
+  await o.main();
+  await expect.poll(o.state).toBe('100%');
+  await o.page.locator('[data-vot] button').first().click({ button: 'right' });
+  await expect(o.page.getByText('Голоси мовців')).toBeHidden();
+  await o.page.getByRole('button', { name: 'Голоси', exact: true }).click();
+  await expect(o.page.getByText('Готові для цього відео')).toBeVisible();
+  await expect(o.page.getByText('Озвучити', { exact: true })).toBeVisible();
+  await expect(o.page.getByText('Головний голос для кожної статі')).toHaveCount(0);
+  const anna = o.page.getByRole('button', { name: 'Анна', exact: true });
+  await expect(o.page.getByRole('button', { name: 'Чоловічий', exact: true })).toBeInViewport();
+  await anna.click();
+  const pick = await called(o, () => server.made(/^POST \/v1\/videos$/).filter((c) => c.body?.switch), 'a voice switch');
+  expect(pick.body).toMatchObject({ voice: 'anna', mode: 'one', switch: true });
+  await expect(anna).toHaveAttribute('aria-pressed', 'true');
+  const kept = await o.page.evaluate(() => JSON.parse(localStorage.getItem('vx-gm:preferences') || '{}').voice);
+  expect(kept || '').toBe('');
+});

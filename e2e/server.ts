@@ -91,6 +91,10 @@ export class FakeServer {
   /** The sign-in is let in after this many asks for the token. */
   approveAfter = 2;
   phrases: Phrase[] = [];
+  /** What a viewer without a node is told of the video besides (ready, anew, anew_refused); empty: nothing. */
+  offer: Record<string, unknown> = {};
+  /** The voice the video is heard in. */
+  voice = 'Speaker_53';
   private tokenAsks = 0;
 
   constructor() {
@@ -132,7 +136,7 @@ export class FakeServer {
     const voiced = segments.filter((s) => s.audio).map((s) => s.end);
     void paused;
     return { status: this.status, progress: this.progress, error: null, refused: null, page_needed: this.pageNeeded,
-      voiced_until: voiced.length ? Math.max(...voiced) : 0, segments, voice: 'Speaker_53' };
+      voiced_until: voiced.length ? Math.max(...voiced) : 0, segments, voice: this.voice };
   }
 
   private answer(c: Call): Answer {
@@ -151,8 +155,11 @@ export class FakeServer {
         this.pageNeeded = false;
       }
       const from = c.body!.from as number | undefined;
+      // an offered voice is taken as asked; any other switch is left to the test (the server keeps its voice)
+      const ready = (this.offer.ready ?? []) as { id: string }[];
+      if (ready.some((v) => v.id === c.body!.voice)) this.voice = String(c.body!.voice);
       const out = { video_key: `youtube:${id}`, status: this.status, source_lang: 'en', duration: 600, error: null,
-        page_needed: this.pageNeeded, refused: null, voice: 'Speaker_53',
+        page_needed: this.pageNeeded, refused: null, voice: this.voice,
         ...(from != null && this.status !== null ? { window: this.window(from, 150, !!c.body!.paused) } : {}) };
       return this.json(200, 'VideoOut', out, what);
     }
@@ -165,12 +172,12 @@ export class FakeServer {
       if (!p) return this.json(404, null, { detail: 'no such audio' }, what);
       return { status: 200, text: '', b64: wav(p.end - p.start - 0.2, 300 + 20 * p.v).toString('base64'), headers: 'content-type: audio/ogg\r\n' };
     }
-    if (c.method === 'GET' && c.path === '/v1/voiced') return this.json(200, 'VoicedOut', { video_key: 'youtube:x', voices: {} }, what);
+    if (c.method === 'GET' && c.path === '/v1/voiced') return this.json(200, 'VoicedOut', { video_key: 'youtube:x', voices: {}, ...this.offer }, what);
     if (c.method === 'GET' && c.path === '/v1/voices') {
       for (const v of VOICES) this.check('VoiceOut', v, what);
       return this.json(200, null, VOICES, what);
     }
-    if (c.method === 'GET' && /^\/v1\/videos\/[^/]+\/voices$/.test(c.path)) return this.json(200, 'VideoVoicesOut', { total: 150, voices: { Speaker_53: 150 } }, what);
+    if (c.method === 'GET' && /^\/v1\/videos\/[^/]+\/voices$/.test(c.path)) return this.json(200, 'VideoVoicesOut', { total: 150, voices: { Speaker_53: 150 }, ...this.offer }, what);
     if (c.method === 'GET' && /^\/v1\/videos\/[^/]+\/speakers$/.test(c.path)) {
       return this.json(200, 'SpeakersViewOut', { mode: 'one', lead_male: null, lead_female: null, speakers: [] }, what);
     }

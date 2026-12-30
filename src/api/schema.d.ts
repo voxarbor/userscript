@@ -139,7 +139,8 @@ export interface paths {
         };
         /**
          * Get Video Voices
-         * @description How many of the video's translated phrases have audio, per voice that has any (not another's own voice).
+         * @description How many of the video's translated phrases have audio, per voice that has any (not another's own voice); for
+         *     a viewer without a node of their own only the voices all of them have (ready).
          */
         get: operations["get_video_voices_v1_videos__key__voices_get"];
         put?: never;
@@ -160,7 +161,8 @@ export interface paths {
         /**
          * Get Voiced
          * @description Which voices the video at this address is voiced in already, and how much of it: the script offers a ready
-         *     one before it asks for the video in the viewer's own voice. Nothing is created or started.
+         *     one before it asks for the video in the viewer's own voice. Nothing is created or started. For a viewer without
+         *     a node of their own: only whole ones, which they can pick at once (ready).
          */
         get: operations["get_voiced_v1_voiced_get"];
         put?: never;
@@ -384,6 +386,20 @@ export interface components {
             /** Translated From */
             translated_from?: string | null;
         };
+        /**
+         * ReadyOut
+         * @description A voice the whole video is voiced in: for a viewer without a node of their own it can be picked at once.
+         */
+        ReadyOut: {
+            /** Gender */
+            gender: string | null;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Sample */
+            sample: string;
+        };
         /** SegmentOut */
         SegmentOut: {
             /** Audio */
@@ -548,6 +564,11 @@ export interface components {
         };
         /** VideoVoicesOut */
         VideoVoicesOut: {
+            /**
+             * Ready
+             * @default []
+             */
+            ready: components["schemas"]["ReadyOut"][];
             /** Total */
             total: number;
             /** Voices */
@@ -576,6 +597,11 @@ export interface components {
         };
         /** VoicedOut */
         VoicedOut: {
+            /**
+             * Ready
+             * @default []
+             */
+            ready: components["schemas"]["ReadyOut"][];
             /** Video Key */
             video_key: string;
             /** Voices */

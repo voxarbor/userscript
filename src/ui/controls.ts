@@ -1,10 +1,11 @@
 // The video's settings as controls: the two volumes, the voice, ducking, waiting and the speakers' voices.
-import type { Voice } from '../api/client';
+import { hasOffer, type Voice } from '../api/client';
 import type { Settings } from '../settings/store';
 import { el } from './dom';
 import { voiceLabel } from './format';
 import type { UiHost } from './host';
 import { FIELD_CSS } from './styles';
+import { aboutVideo } from './widgets';
 
 // how the speakers of a video are voiced (settings.mode), as the quick settings offer it
 const MODES: [Settings['mode'], string][] = [['', 'як на сервері'], ['one', 'один голос'], ['two', 'два голоси (Ч/Ж)'], ['each', 'кожен мовець свій']];
@@ -47,7 +48,9 @@ export function videoControls(host: UiHost, voices: (has?: string) => Promise<Vo
   };
   // The voice is chosen on the «Голоси» tab (cards with samples); here only its name, which opens that tab.
   const voice = voiceRow(openVoices);
-  const current = () => host.videoVoice() || settings.voice;
+  // a viewer the server offers voices of this video's own (no node) hears it in one voice, the one taken for it
+  let offered = false;
+  const current = () => host.videoVoice() || (offered ? host.takenVoice() : null) || settings.voice;
   const refresh = (): void => {
     const shown = current();
     voice.name(shown ? '…' : 'типовий голос сервера');
@@ -81,7 +84,14 @@ export function videoControls(host: UiHost, voices: (has?: string) => Promise<Vo
     host.store.save();
     host.onVoicesChanged();
   });
+  const speakers = el('label', { style: 'display:block;margin-top:6px' }, 'Голоси мовців', modes);
+  void aboutVideo(host).then((about) => {
+    if (!hasOffer(about)) return;
+    offered = true;
+    speakers.style.display = 'none';
+    refresh();
+  });
   return [slider('origVolume', 'Оригінал'), slider('voiceVolume', 'Озвучка'), voice.row,
     toggle('duckAlways', 'Приглушувати весь час'), toggle('waitForVoice', 'Пауза, поки озвучення не готове'),
-    el('label', { style: 'display:block;margin-top:6px' }, 'Голоси мовців', modes)];
+    speakers];
 }

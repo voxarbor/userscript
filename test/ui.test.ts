@@ -38,6 +38,7 @@ function host(over: Partial<UiHost> = {}) {
     api: {
       voices: async () => VOICES,
       videoVoices: async () => ({ total: 10, voices: { anna: 5 } }),
+      voiced: async () => ({ video_key: 'k1', voices: {} }),
       speakers: async () => speakers,
       speakerVoice: async (key, id, to) => {
         told.push(`speaker ${key} ${id} ${to}`);
@@ -50,9 +51,10 @@ function host(over: Partial<UiHost> = {}) {
       },
       deviceToken: async () => ({ token: 'vxa_new', login: 'user', name: 'Мій телефон' }),
     },
-    site: { getVideo: () => null, getPlayer: () => null, panelAtTop: () => false },
+    site: { getVideo: () => null, getVideoUrl: () => null, getPlayer: () => null, panelAtTop: () => false },
     videoKey: () => null,
     videoVoice: () => null,
+    takenVoice: () => null,
     audio: () => {
       throw new Error('no sound here');
     },
@@ -406,7 +408,7 @@ test('the speakers tab: the video\'s speakers; a voice for one goes to the serve
 test('the quick settings open by «tune» over a tall player, else at the page\'s bottom, and close by it', () => {
   let player: FakeElement | null = null;
   let atTop = false;
-  const { doc, tune, layers } = page({ site: { getVideo: () => null, getPlayer: () => player as unknown as HTMLElement, panelAtTop: () => atTop } });
+  const { doc, tune, layers } = page({ site: { getVideo: () => null, getVideoUrl: () => null, getPlayer: () => player as unknown as HTMLElement, panelAtTop: () => atTop } });
   tune.fire('click');
   assert.match(layers()[0]!.style.cssText!, /^position:fixed;bottom:12px;left:12px;right:12px;max-width:420px;margin-left:auto;/);
   assert.equal(layers()[0]!.children.length, 6);
@@ -562,7 +564,7 @@ test('a sample plays in place of the one before; stopped while it was on its way
   const waiting: (() => void)[] = [];
   const previews = new Previews({
     api: { bytes: () => new Promise<ArrayBuffer>((give) => waiting.push(() => give(new ArrayBuffer(1000)))) } as unknown as UiHost['api'],
-    site: { getVideo: () => null, getPlayer: () => null, panelAtTop: () => false },
+    site: { getVideo: () => null, getVideoUrl: () => null, getPlayer: () => null, panelAtTop: () => false },
     audio: () => (contexts[0] as unknown as AudioContext | undefined) ?? new AudioContext(),
     onOriginal: () => {},
   });
@@ -680,7 +682,7 @@ test('a speaker\'s own words: the video goes to them and plays, the voice-over i
   const video = Object.assign(doc.createElement('video'), { currentTime: 50, paused: true,
     play() { this.paused = false; return Promise.resolve(); }, pause() { this.paused = true; } });
   const told: string[] = [];
-  const previews = new Previews({ api: {} as UiHost['api'], site: { getVideo: () => video as unknown as HTMLVideoElement, getPlayer: () => null, panelAtTop: () => false },
+  const previews = new Previews({ api: {} as UiHost['api'], site: { getVideo: () => video as unknown as HTMLVideoElement, getPlayer: () => null, getVideoUrl: () => null, panelAtTop: () => false },
     audio: () => { throw new Error('no sound here'); }, onOriginal: (on) => told.push('original ' + on) });
   previews.playOriginal({ start: 120, end: 125 });
   assert.deepEqual([told, video.currentTime, video.paused], [['original true'], 120, false]);
@@ -959,7 +961,7 @@ test('two lines for the user stand one above another, each announced, with a cap
 
 test('the held video’s note keeps to one line in a phone’s low player, the reason with it in a taller one', () => {
   const player = { clientHeight: 202 };
-  const made = page({ site: { getVideo: () => null, panelAtTop: () => false, getPlayer: () => element as unknown as HTMLElement } });
+  const made = page({ site: { getVideo: () => null, getVideoUrl: () => null, panelAtTop: () => false, getPlayer: () => element as unknown as HTMLElement } });
   const element = Object.assign(made.doc.createElement('div'), player);
   made.doc.body.append(element);
   made.ui.waiting('Чекаю озвучення: 0 з 10 с\nГолос недоступний');
@@ -967,4 +969,83 @@ test('the held video’s note keeps to one line in a phone’s low player, the r
   element.clientHeight = 480;
   made.ui.waiting('Чекаю озвучення: 0 з 10 с\nГолос недоступний');
   assert.equal(element.textContent, 'Чекаю озвучення: 0 з 10 с\nГолос недоступний');
+});
+
+const offeredVoice = (id: string, label: string) => ({ id, label, gender: null, sample: `/v1/audio/${id}.opus` });
+const OFFER = {
+  ready: [offeredVoice('borys', 'Борис'), offeredVoice('dub:0123456789ab', 'Диктор')],
+  anew: [offeredVoice('male-anew', 'Чоловічий'), offeredVoice('female-anew', 'Жіночий')],
+};
+
+/** A viewer without a node, the voice-over off: the server tells of the page's video by its address. */
+function free(offer: object, over: Partial<UiHost> = {}) {
+  let taken: string | null = null;
+  const picked: [boolean?, string?][] = [];
+  const base = host().h;
+  const p = page({
+    api: { ...base.api, voiced: async () => ({ video_key: 'k1', voices: {}, ...offer }) },
+    site: { ...base.site, getVideoUrl: () => 'https://v/1' },
+    takenVoice: () => taken,
+    onVoicesChanged: (pickedVoice, only) => {
+      picked.push([pickedVoice, only]);
+      taken = only ?? null;
+    },
+    ...over,
+  });
+  const body = () => p.layers()[0]!.children[1]!;
+  const openVoices = async () => {
+    p.ui.openSettings();
+    p.tabs()[1]!.fire('click');
+    await settle();
+  };
+  const card = (name: string) => body().all('button').find((b) => b.textContent === name)!;
+  return { ...p, picked, body, openVoices, card };
+}
+
+test('a viewer without a node sees the ready voices and the ones to voice anew, instead of the usual groups', async () => {
+  const p = free(OFFER);
+  p.settings.voice = 'anna';
+  await p.openVoices();
+  const headings = p.body().children.map((e) => e.textContent).filter((t) => ['Готові для цього відео', 'Озвучити'].includes(t));
+  assert.deepEqual(headings, ['Готові для цього відео', 'Озвучити']);
+  assert.doesNotMatch(p.body().textContent, /Чоловічі|Жіночі|Головний голос/);
+  assert.equal(p.body().all('select').length, 0); // no lead voices: one viewing, one voice
+  assert.match(p.body().textContent, /Грають одразу/);
+  assert.deepEqual(['Борис', 'Диктор', 'Чоловічий', 'Жіночий'].map((n) => !!p.card(n)), [true, true, true, true]);
+
+  p.card('Борис').fire('click');
+  p.card('Борис').fire('click'); // taken already: not asked for twice
+  p.card('Жіночий').fire('click');
+  assert.deepEqual(p.picked, [[true, 'borys'], [true, 'female-anew']]);
+  assert.deepEqual([p.settings.voice, p.saved().voice], ['anna', undefined]); // never the person's voice
+  assert.deepEqual(['Борис', 'Жіночий'].map((n) => p.card(n).ariaPressed), ['false', 'true']);
+  p.layers()[0]!.all('button').find((b) => b.textContent === '✕')!.fire('click');
+  await p.openVoices();
+  assert.equal(p.card('Жіночий').ariaPressed, 'true'); // the video's choice is marked when the window is opened again
+});
+
+test('why a video cannot be voiced anew stands, as the server says it, in place of «Озвучити»', async () => {
+  const p = free({ ready: OFFER.ready, anew: OFFER.anew, anew_refused: 'Ліміт на сьогодні <b>вичерпано</b>' });
+  await p.openVoices();
+  assert.match(p.body().textContent, /Ліміт на сьогодні <b>вичерпано<\/b>/);
+  assert.equal(p.card('Чоловічий'), undefined);
+  assert.ok(!p.body().children.some((e) => e.textContent === 'Озвучити'));
+  assert.ok(p.card('Борис'));
+});
+
+test('empty offer fields: the usual voice list', async () => {
+  const p = free({ ready: [], anew: [], anew_refused: null });
+  await p.openVoices();
+  assert.match(p.body().textContent, /Чоловічі.*Головний голос/s);
+});
+
+test('the mode of several voices is not offered to a viewer without a node; their video\'s voice is named', async () => {
+  const offered = free(OFFER, { takenVoice: () => 'borys' });
+  const controls = videoControls(offered.h, async () => VOICES, () => {}).map(fake);
+  await settle();
+  assert.equal(controls[5]!.style.display, 'none');
+  assert.equal(controls[2]!.textContent, 'ГолосБорис›');
+  const usual = videoControls(host().h, async () => VOICES, () => {}).map(fake);
+  await settle();
+  assert.notEqual(usual[5]!.style.display, 'none');
 });

@@ -9,14 +9,14 @@ const voice = (id: string, label: string): Voice =>
 const VOICES = [voice('anna', 'Анна'), voice('borys', 'Борис'), voice('taras', 'Тарас')];
 
 /** A server whose video is voiced in these shares; asked: what was asked of it. */
-function server(shares: Record<string, number> | Error) {
+function server(shares: Record<string, number> | Error, ready?: { id: string; label: string; gender: null; sample: string }[]) {
   const asked: string[] = [];
   return {
     asked,
     async voiced(url: string) {
       asked.push('voiced ' + url);
       if (shares instanceof Error) throw shares;
-      return { video_key: 'k1', voices: shares };
+      return { video_key: 'k1', voices: shares, ...(ready ? { ready } : {}) };
     },
     async voices() {
       asked.push('voices');
@@ -69,4 +69,13 @@ test('full audit 98 · a server slow to say what is ready is not waited for: the
   await vi.advanceTimersByTimeAsync(3000);
   assert.deepEqual(await offer, { ready: [], own: '' });
   vi.useRealTimers();
+});
+
+test('a viewer without a node: the voices the server says the video is ready in are offered, by its names and samples', async () => {
+  const ready = [{ id: 'dub:1', label: 'Диктор', gender: null, sample: '/v1/audio/a.opus' }]; // not in the voice list
+  assert.deepEqual(await readyOffer(server({ 'dub:1': 1 }, ready), 'u', { voice: 'taras', mode: '' }, undefined),
+    { ready: [{ voice: 'dub:1', share: 1, label: 'Диктор', sample: '/v1/audio/a.opus' }], own: 'Тарас' });
+  const mine = server({ taras: 1 }, [{ id: 'taras', label: 'Тарас', gender: null, sample: '/v1/audio/t.opus' }, ...ready]);
+  assert.deepEqual(await readyOffer(mine, 'u', { voice: 'taras', mode: '' }, undefined), { ready: [], own: '' });
+  assert.deepEqual(mine.asked, ['voiced u']);
 });

@@ -1,8 +1,8 @@
 // The settings window. One wide window of a fixed size with tabs (owner): «Основні» (connection and video),
 // «Голоси», «Мовці»; only the tab body scrolls. Right click / long press on the button opens «Основні», the quick
 // panel «Голоси».
-import { plainError, type VideoVoices, type Voice } from '../api/client';
-import { capital } from '../core/said';
+import { hasOffer, plainError, type VideoVoices, type Voice, type Voiced } from '../api/client';
+import { capital, said } from '../core/said';
 import { isDub } from '../settings/store';
 import { deviceName, signIn } from '../core/signin';
 import { el, modal, shield } from './dom';
@@ -10,9 +10,15 @@ import { fmtDur, groupVoices, voiceLabel, voicedMark } from './format';
 import type { UiHost } from './host';
 import type { Previews } from './preview';
 import { PANEL_CSS } from './styles';
-import { card, grid, heading, note, playBtn, voiceSelect } from './widgets';
+import { aboutVideo, card, grid, heading, note, playBtn, voiceSelect } from './widgets';
 
 type TabId = 'main' | 'voices' | 'speakers';
+
+/** A voice as a card shows it: one of the list, or one offered for the video. */
+type Card = Pick<Voice, 'id' | 'label' | 'sample'> & Partial<Pick<Voice, 'name' | 'model'>>;
+
+/** How many phrases each voice has voiced: told by the video's key alone. */
+const countsOf = (about: VideoVoices | Voiced | null): VideoVoices | null => (about && 'total' in about ? about : null);
 
 const TABS: [TabId, string][] = [['main', 'Основні'], ['voices', 'Голоси'], ['speakers', 'Мовці']];
 
@@ -54,9 +60,9 @@ export class SettingsWindow {
       if (id === 'main') return body.replaceChildren(...this.mainTab());
       body.replaceChildren(note('Завантаження…'));
       try {
-        const [list, voiced] = await Promise.all([this.voices(), this.videoVoices()]);
+        const [list, about] = await Promise.all([this.voices(), aboutVideo(this.host)]);
         if (turn !== shown || this.win?.show !== show) return;
-        const made = await (id === 'voices' ? this.voicesTab(list, voiced) : this.speakersTab(list, voiced));
+        const made = await (id === 'voices' ? this.voicesTab(list, about) : this.speakersTab(list, about));
         if (turn === shown) body.replaceChildren(...made);
       } catch (e) {
         if (turn === shown) body.replaceChildren(note('Не вдалося завантажити: ' + plainError(e)));
@@ -93,12 +99,6 @@ export class SettingsWindow {
     this.refreshVoice = undefined;
     this.previews.stopClip();
     this.previews.stopOriginal();
-  }
-
-  // {total, voices: {voice: voiced count}} for the current video, or null without one.
-  private videoVoices(): Promise<VideoVoices | null> {
-    const key = this.host.videoKey();
-    return key ? this.host.api.videoVoices(key).catch(() => null) : Promise.resolve(null);
   }
 
   // «Основні»: the connection to the account and the live video controls.
@@ -182,10 +182,13 @@ export class SettingsWindow {
   }
 
   // «Голоси»: voice cards (click picks the voice, ▶ plays a sample; voices with audio for this video in green)
-  // and the lead voice per gender for a video whose speakers are told apart.
-  private voicesTab(list: Voice[], voiced: VideoVoices | null): HTMLElement[] {
+  // and the lead voice per gender for a video whose speakers are told apart. A viewer the server offers voices of
+  // the video's own gets those two groups instead.
+  private voicesTab(list: Voice[], about: VideoVoices | Voiced | null): HTMLElement[] {
     const { host } = this;
     const settings = host.store.current;
+    const offer = hasOffer(about) ? about : null;
+    const voiced = countsOf(about);
     const lead = (key: 'leadMale' | 'leadFemale', label: string, gender: string): HTMLElement => el('label', { style: 'display:block' }, label,
       // the lead voices are of everybody's: the server takes no model's voice and no dub for them
       voiceSelect(list.filter((v) => v.gender === gender && !v.model && !isDub(v.id)), voiced, settings[key], 'авто (за правилом сервера)', (id) => {
@@ -193,11 +196,12 @@ export class SettingsWindow {
         host.store.save();
         host.onVoicesChanged(); // the server re-voices the first speaker of that gender
       }));
-    const shown: [Voice, HTMLElement][] = []; // [voice, card] for restyling when the choice changes
-    let selected = host.videoVoice() || settings.voice;
-    const look = (v: Voice, c: HTMLElement): void => {
+    const shown: [Card, HTMLElement, string][] = []; // [voice, card, mark] for restyling when the choice changes
+    const chosen = (): string => host.videoVoice() || (offer ? host.takenVoice() : null) || settings.voice;
+    let selected = chosen();
+    const look = (v: Card, c: HTMLElement, mark: string): void => {
       const current = v.id === selected;
-      const ring = current ? '0 0 0 2px #f1f1f1' : voicedMark(voiced, v.id) ? '0 0 0 1px #4e4' : 'none';
+      const ring = current ? '0 0 0 2px #f1f1f1' : mark ? '0 0 0 1px #4e4' : 'none';
       c.style.boxShadow = ring.replace(/^0/, 'inset 0');
       c.style.background = current ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.06)';
       (c.firstChild as HTMLElement).ariaPressed = String(current);
@@ -205,11 +209,28 @@ export class SettingsWindow {
     const select = (id: string): void => {
       if (selected === id) return;
       selected = id;
-      for (const [v, c] of shown) look(v, c);
+      for (const [v, c, mark] of shown) look(v, c, mark);
     };
-    this.refreshVoice = () => select(host.videoVoice() || settings.voice);
-    const cards = (items: Voice[]): HTMLElement => grid(220, items.map((v) => {
-      const mark = voicedMark(voiced, v.id);
+    this.refreshVoice = () => select(chosen());
+    const usual = (v: Card): void => {
+      // a dub is this video's alone and is never the settings' voice
+      if (v.id === selected && (isDub(v.id) || v.id === settings.voice)) return;
+      if (isDub(v.id)) host.onVoicesChanged(true, v.id);
+      else {
+        settings.voice = v.id;
+        host.store.save();
+        host.onVoicesChanged(true);
+      }
+      select(v.id);
+    };
+    // an offered voice is taken for this video alone too
+    const here = (v: Card): void => {
+      if (v.id === (host.videoVoice() || host.takenVoice())) return;
+      host.onVoicesChanged(true, v.id);
+      select(v.id);
+    };
+    const cards = (items: Card[], markOf = (v: Card) => voicedMark(voiced, v.id), take = usual): HTMLElement => grid(220, items.map((v) => {
+      const mark = markOf(v);
       const name = v.model ? voiceLabel(v).split(' · ')[0]! : voiceLabel(v);
       const play = playBtn('Зразок голосу', () => this.previews.playClip(v.sample));
       // the name is a button, so the keyboard picks a voice too; the whole card takes the click as before
@@ -218,20 +239,19 @@ export class SettingsWindow {
           'white-space:nowrap;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer' }),
         mark ? el('span', { textContent: mark.trim(), style: 'color:#8f8;font-size:13px' }) : '', play);
       c.addEventListener('click', (e) => {
-        // ▶ only plays the sample; a dub is this video's alone and is never the settings' voice
-        if ((e.target as Element).closest('button') === play || (v.id === selected && (isDub(v.id) || v.id === settings.voice))) return;
-        if (isDub(v.id)) host.onVoicesChanged(true, v.id);
-        else {
-          settings.voice = v.id;
-          host.store.save();
-          host.onVoicesChanged(true);
-        }
-        select(v.id);
+        if ((e.target as Element).closest('button') !== play) take(v); // ▶ only plays the sample
       });
-      shown.push([v, c]);
-      look(v, c);
+      shown.push([v, c, mark]);
+      look(v, c, mark);
       return c;
     }));
+    if (offer) {
+      const { ready = [], anew = [] } = offer;
+      const refused = said(offer.anew_refused);
+      return [note('Натисніть на голос, щоб слухати ним це відео; ▶ — зразок. Ваш голос у налаштуваннях не зміниться.'),
+        ...(ready.length ? [heading('Готові для цього відео'), note('Грають одразу.'), cards(ready, () => ' ●', here)] : []),
+        ...(refused ? [note(capital(refused))] : anew.length ? [heading('Озвучити'), cards(anew, () => '', here)] : [])];
+    }
     const section = (title: string, items: Voice[]): HTMLElement[] => (items.length ? [heading(title), cards(items)] : []);
     const models = new Map<string, Voice[]>();
     const g = groupVoices(list.filter((v) => !v.model));
@@ -250,14 +270,17 @@ export class SettingsWindow {
   }
 
   // «Мовці»: who speaks in the current video, their voices, samples of the original and of the voice-over.
-  private async speakersTab(list: Voice[], voiced: VideoVoices | null): Promise<HTMLElement[]> {
+  private async speakersTab(list: Voice[], about: VideoVoices | Voiced | null): Promise<HTMLElement[]> {
     const { host, previews } = this;
+    const voiced = countsOf(about);
     const key = host.videoKey();
     if (!key) return [note('Увімкніть озвучення на відео, щоб побачити його мовців.')];
     const r = await host.api.speakers(key);
     const label = (id: string): string => (list.find((v) => v.id === id) || { label: 'недоступний голос' }).label;
     const out: HTMLElement[] = [];
-    if (r.mode === 'one') out.push(note('Відео озвучене одним голосом: мовці не розрізняються («Голоси мовців» на вкладці «Основні»).'));
+    // the mode is not offered to a viewer with an offer: nothing to point them to
+    const where = hasOffer(about) ? '' : ' («Голоси мовців» на вкладці «Основні»)';
+    if (r.mode === 'one') out.push(note(`Відео озвучене одним голосом: мовці не розрізняються${where}.`));
     if (!r.speakers.length) out.push(note('Мовців ще не розпізнано.'));
     out.push(grid(300, r.speakers.map((sp, n) => {
       const sex = sp.gender === 'male' ? '♂' : sp.gender === 'female' ? '♀' : '?';

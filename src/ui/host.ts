@@ -8,13 +8,15 @@ export interface UiHost {
   /** The user's settings. The controls change `current` in place (the session reads the same object every
    *  frame) and then save it. */
   readonly store: Readonly<Pick<SettingsStore, 'current' | 'save' | 'saveSoon' | 'saveConnection'>>;
-  readonly api: Pick<ServerApi, 'voices' | 'videoVoices' | 'speakers' | 'speakerVoice' | 'bytes' | 'deviceCode' | 'deviceToken'>;
-  readonly site: Pick<SiteAdapter, 'getVideo' | 'getPlayer' | 'panelAtTop'>;
+  readonly api: Pick<ServerApi, 'voices' | 'voiced' | 'videoVoices' | 'speakers' | 'speakerVoice' | 'bytes' | 'deviceCode' | 'deviceToken'>;
+  readonly site: Pick<SiteAdapter, 'getVideo' | 'getVideoUrl' | 'getPlayer' | 'panelAtTop'>;
   /** The server's key of the video being voiced; null while the voice-over is off or the server has not
    *  opened the video yet. */
   videoKey(): string | null;
   /** The voice the server voices that video in (its default one when the viewer chose none); null: not known. */
   videoVoice(): string | null;
+  /** The voice taken for the page's video alone (a ready one, a dub); null: none. */
+  takenVoice(): string | null;
   /** The page's one audio context, made when first asked for: samples play through it. */
   audio(): AudioContext;
   /** The main button was pressed: the voice-over goes on or off. */

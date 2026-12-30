@@ -1,7 +1,8 @@
 // Small builders of the settings window: texts, the card grid, the ▶ button and the voice list.
-import { plainError, type VideoVoices, type Voice } from '../api/client';
+import { plainError, type VideoVoices, type Voice, type Voiced } from '../api/client';
 import { type Child, el } from './dom';
 import { groupVoices, voicedMark } from './format';
+import type { UiHost } from './host';
 import { FIELD_CSS } from './styles';
 
 export const note = (text: string): HTMLElement => el('div', { textContent: text, style: 'opacity:.7;font-size:13px;margin:6px 0' });
@@ -10,6 +11,15 @@ export const grid = (min: number, items: Child[]): HTMLElement =>
   el('div', { style: `display:grid;grid-template-columns:repeat(auto-fill,minmax(min(${min}px,100%),1fr));gap:8px` }, ...items);
 export const card = (style: string, ...kids: Child[]): HTMLElement => el('div', { style: 'display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;' +
   'background:rgba(255,255,255,.06);' + style }, ...kids);
+
+/** What the server says of the page's video: by its key while it is voiced, else by its address (asking starts
+ *  nothing there). null: no video, or it was not told. */
+export function aboutVideo(host: Pick<UiHost, 'api' | 'site' | 'videoKey'>): Promise<VideoVoices | Voiced | null> {
+  const key = host.videoKey();
+  const url = key ? null : host.site.getVideoUrl();
+  const asked = key ? host.api.videoVoices(key) : url ? host.api.voiced(url) : null;
+  return asked ? asked.catch(() => null) : Promise.resolve(null);
+}
 
 /** Round ▶ button; shows «!» with the reason instead of failing silently (a sample may take seconds the first time). */
 export function playBtn(title: string, run: () => Promise<void>): HTMLButtonElement {
