@@ -1039,13 +1039,103 @@ test('empty offer fields: the usual voice list', async () => {
   assert.match(p.body().textContent, /Чоловічі.*Головний голос/s);
 });
 
-test('the mode of several voices is not offered to a viewer without a node; their video\'s voice is named', async () => {
-  const offered = free(OFFER, { takenVoice: () => 'borys' });
+test('the mode of several voices and the speakers are not offered to a viewer without a node; the video\'s voice is named by the offer', async () => {
+  const offered = free(OFFER, { takenVoice: () => 'male-anew' }); // not in the voice list
   const controls = videoControls(offered.h, async () => VOICES, () => {}).map(fake);
   await settle();
-  assert.equal(controls[5]!.style.display, 'none');
-  assert.equal(controls[2]!.textContent, 'ГолосБорис›');
-  const usual = videoControls(host().h, async () => VOICES, () => {}).map(fake);
+  assert.equal(controls[5]!.style.visibility, 'hidden'); // learned late: its place is kept, nothing moves
+  assert.equal(controls[2]!.textContent, 'ГолосЧоловічий›');
+  const again = videoControls(offered.h, async () => VOICES, () => {}).map(fake);
+  assert.equal(again[5]!.style.display, 'none'); // known already: not there from the start
+  assert.equal(again[2]!.textContent, 'ГолосЧоловічий›');
+  offered.ui.openSettings();
+  assert.equal(offered.tabs()[2]!.style.display, 'none');
+
+  const late = free(OFFER);
+  late.ui.openSettings();
   await settle();
-  assert.notEqual(usual[5]!.style.display, 'none');
+  assert.equal(late.tabs()[2]!.style.visibility, 'hidden');
+
+  const usual = free({});
+  usual.ui.openSettings();
+  await settle();
+  assert.ok(!usual.tabs()[2]!.style.visibility && !usual.tabs()[2]!.style.display);
+});
+
+test('the voices tab does not wait for the answer about the video: the usual list at once, swapped when it comes', async () => {
+  let tell!: (answer: object) => void;
+  const answer = new Promise<object>((done) => (tell = done));
+  const base = host().h;
+  const p = free({}, { api: { ...base.api, voiced: () => answer as ReturnType<UiHost['api']['voiced']> } });
+  await p.openVoices();
+  assert.match(p.body().textContent, /Чоловічі/);
+  const learning = () => p.layers()[0]!.all('div').find((e) => e.textContent === 'Дізнаюся…')!;
+  assert.equal(learning().style.display, '');
+  assert.match(learning().style.cssText!, /position:absolute/); // takes no room: its going moves nothing
+
+  vi.useFakeTimers();
+  p.body().fire('pointerdown'); // a finger on a card
+  tell({ video_key: 'k1', voices: {}, ...OFFER });
+  await settle();
+  assert.match(p.body().textContent, /Чоловічі/); // nothing changes under it
+  p.body().fire('pointerup');
+  vi.advanceTimersByTime(400);
+  assert.match(p.body().textContent, /Готові для цього відео/);
+  assert.equal(learning().style.display, 'none');
+});
+
+test('an answer that changes nothing does not rebuild the voices tab; a known one is shown at once', async () => {
+  const p = free({});
+  p.ui.openSettings();
+  p.tabs()[1]!.fire('click');
+  await Promise.resolve();
+  await Promise.resolve();
+  const before = p.body().children[0];
+  await settle();
+  assert.equal(p.body().children[0], before);
+
+  const known = free(OFFER);
+  await known.openVoices();
+  known.layers()[0]!.all('button').find((b) => b.textContent === '✕')!.fire('click');
+  known.ui.openSettings();
+  known.tabs()[1]!.fire('click');
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.match(known.body().textContent, /Готові для цього відео/);
+  assert.notEqual(known.layers()[0]!.all('div').find((e) => e.textContent === 'Дізнаюся…')!.style.display, '');
+});
+
+test('the gender last chosen for «Озвучити» is kept on the device and preselected', async () => {
+  const gendered = { ready: OFFER.ready, anew: [{ ...OFFER.anew[0]!, gender: 'male' }, { ...OFFER.anew[1]!, gender: 'female' }] };
+  const p = free(gendered);
+  await p.openVoices();
+  assert.doesNotMatch(p.body().textContent, /минулий вибір/);
+  p.card('Жіночий').fire('click');
+  assert.equal(p.saved().anewGender, 'female');
+  const next = free(gendered, { store: p.h.store });
+  await next.openVoices();
+  assert.match(next.card('Жіночий').parentElement!.textContent, /минулий вибір/);
+  assert.doesNotMatch(next.card('Чоловічий').parentElement!.textContent, /минулий вибір/);
+  assert.equal(next.card('Жіночий').ariaPressed, 'false'); // suggested, not taken
+});
+
+test('the question for a viewer without a node: the offered voices to voice anew, none of their own', () => {
+  const doc = installDom();
+  const answers: string[] = [];
+  const question = new ReadyQuestion(async () => {});
+  const anew = [{ id: 'male-anew', label: 'Чоловічий', gender: 'male', sample: '/m' }, { id: 'female-anew', label: 'Жіночий', gender: 'female', sample: '/f' }];
+  const ready = [{ voice: 'borys', share: 1, label: 'Борис', sample: '/b' }];
+  question.ask({ ready, own: '', anew }, (voice) => answers.push(voice), 'female');
+  const dialog = () => doc.body.children[0]!;
+  const button = (name: string) => dialog().all('button').find((b) => b.textContent === name)!;
+  assert.doesNotMatch(dialog().textContent, /Озвучити новим/);
+  assert.match(dialog().textContent, /Озвучити/);
+  assert.equal(doc.activeElement, button('Жіночий'));
+  button('Жіночий').fire('click');
+  assert.deepEqual(answers, ['female-anew']);
+
+  question.ask({ ready, own: '', anew: [], refused: 'Ліміт вичерпано' }, () => {});
+  assert.match(dialog().textContent, /Ліміт вичерпано/);
+  assert.doesNotMatch(dialog().textContent, /Озвучити/);
 });

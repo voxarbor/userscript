@@ -10,12 +10,14 @@ import { fmtDur, groupVoices, voiceLabel, voicedMark } from './format';
 import type { UiHost } from './host';
 import type { Previews } from './preview';
 import { PANEL_CSS } from './styles';
-import { aboutVideo, card, grid, heading, note, playBtn, voiceSelect } from './widgets';
+import { aboutVideo, card, grid, heading, knownAbout, note, playBtn, voiceSelect, withhold } from './widgets';
 
 type TabId = 'main' | 'voices' | 'speakers';
 
+const RELEASE_MS = 300; // after a finger is lifted: its click has been and gone by then
+
 /** A voice as a card shows it: one of the list, or one offered for the video. */
-type Card = Pick<Voice, 'id' | 'label' | 'sample'> & Partial<Pick<Voice, 'name' | 'model'>>;
+type Card = Pick<Voice, 'id' | 'label' | 'sample'> & Partial<Pick<Voice, 'name' | 'model' | 'gender'>>;
 
 /** How many phrases each voice has voiced: told by the video's key alone. */
 const countsOf = (about: VideoVoices | Voiced | null): VideoVoices | null => (about && 'total' in about ? about : null);
@@ -48,9 +50,27 @@ export class SettingsWindow {
     const bar = el('div', { style: 'display:flex;flex-wrap:wrap;gap:6px' });
     const buttons: [TabId, HTMLButtonElement][] = [];
     let shown = 0; // grows with every tab shown: a tab that loads slowly does not replace the one opened after it
+    // the voices tab is shown before the server has told of the video: said in the header, where it takes no room
+    const learning = el('div', { textContent: 'Дізнаюся…' });
+    learning.style.cssText = 'position:absolute;right:22px;bottom:0;font-size:12px;line-height:14px;opacity:.7;pointer-events:none';
+    // nothing is rebuilt under a finger: it waits until the press is over
+    let pressed = false;
+    let waiting: (() => void) | null = null;
+    body.addEventListener('pointerdown', () => {
+      pressed = true;
+    });
+    for (const ev of ['pointerup', 'pointercancel']) {
+      body.addEventListener(ev, () => {
+        pressed = false;
+        if (waiting) setTimeout(waiting, RELEASE_MS);
+        waiting = null;
+      });
+    }
     const show = async (id: TabId): Promise<void> => {
       const turn = ++shown;
       this.refreshVoice = undefined;
+      waiting = null;
+      learning.style.display = 'none';
       for (const [tab, b] of buttons) {
         b.ariaPressed = String(tab === id);
         b.style.background = tab === id ? '#f1f1f1' : 'none';
@@ -60,10 +80,36 @@ export class SettingsWindow {
       if (id === 'main') return body.replaceChildren(...this.mainTab());
       body.replaceChildren(note('Завантаження…'));
       try {
-        const [list, about] = await Promise.all([this.voices(), aboutVideo(this.host)]);
+        if (id === 'speakers') {
+          const [list, about] = await Promise.all([this.voices(), aboutVideo(this.host)]);
+          if (turn !== shown || this.win?.show !== show) return;
+          if (hasOffer(about)) return void show('voices'); // the tab is not offered to them
+          const made = await this.speakersTab(list, about);
+          if (turn === shown) body.replaceChildren(...made);
+          return;
+        }
+        // «Голоси» does not wait to be told of the video: what was last known, the usual list without that
+        const answer = aboutVideo(this.host);
+        const list = await this.voices();
         if (turn !== shown || this.win?.show !== show) return;
-        const made = await (id === 'voices' ? this.voicesTab(list, about) : this.speakersTab(list, about));
-        if (turn === shown) body.replaceChildren(...made);
+        let drawn = knownAbout(this.host);
+        const draw = (): void => body.replaceChildren(...this.voicesTab(list, drawn));
+        draw();
+        if (!drawn) learning.style.display = '';
+        const about = await answer;
+        if (turn !== shown) return;
+        learning.style.display = 'none';
+        if (!about || this.seen(about) === this.seen(drawn)) return;
+        const swap = (): void => {
+          if (turn !== shown) return;
+          if (pressed) {
+            waiting = swap;
+            return;
+          }
+          drawn = about;
+          draw();
+        };
+        swap();
       } catch (e) {
         if (turn === shown) body.replaceChildren(note('Не вдалося завантажити: ' + plainError(e)));
       }
@@ -80,7 +126,12 @@ export class SettingsWindow {
       'color:#fff;font-size:15px;cursor:pointer';
     close.onclick = () => this.close();
     const head = el('div', { style: 'position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:16px 60px 14px 22px' },
-      el('div', { textContent: 'VoxArbor UA', style: 'font-weight:700;font-size:18px;white-space:nowrap' }), bar, close); // ✕ pinned: narrow screens wrap the tabs
+      el('div', { textContent: 'VoxArbor UA', style: 'font-weight:700;font-size:18px;white-space:nowrap' }), bar, close, // ✕ pinned: narrow screens wrap the tabs
+      learning);
+    // «Мовці» is not for a viewer the server offers voices of the video's own: one voice to a viewing
+    const speakers = buttons[2]![1];
+    if (hasOffer(knownAbout(this.host))) withhold(speakers, false);
+    else void aboutVideo(this.host).then((about) => hasOffer(about) && withhold(speakers, true));
     const root = el('div', {}, head, body);
 
     root.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);' + PANEL_CSS +
@@ -99,6 +150,13 @@ export class SettingsWindow {
     this.refreshVoice = undefined;
     this.previews.stopClip();
     this.previews.stopOriginal();
+  }
+
+  /** What of an answer about the video the voices tab shows: an answer that changes none of it redraws nothing. */
+  private seen(about: VideoVoices | Voiced | null): string {
+    if (hasOffer(about)) return JSON.stringify([about!.ready, about!.anew, about!.anew_refused]);
+    const counts = this.host.videoKey() ? countsOf(about) : null;
+    return JSON.stringify(counts && [counts.total, counts.voices]);
   }
 
   // «Основні»: the connection to the account and the live video controls.
@@ -188,7 +246,7 @@ export class SettingsWindow {
     const { host } = this;
     const settings = host.store.current;
     const offer = hasOffer(about) ? about : null;
-    const voiced = countsOf(about);
+    const voiced = host.videoKey() ? countsOf(about) : null;
     const lead = (key: 'leadMale' | 'leadFemale', label: string, gender: string): HTMLElement => el('label', { style: 'display:block' }, label,
       // the lead voices are of everybody's: the server takes no model's voice and no dub for them
       voiceSelect(list.filter((v) => v.gender === gender && !v.model && !isDub(v.id)), voiced, settings[key], 'авто (за правилом сервера)', (id) => {
@@ -196,12 +254,12 @@ export class SettingsWindow {
         host.store.save();
         host.onVoicesChanged(); // the server re-voices the first speaker of that gender
       }));
-    const shown: [Card, HTMLElement, string][] = []; // [voice, card, mark] for restyling when the choice changes
+    const shown: [Card, HTMLElement, string][] = []; // [voice, card, ring] for restyling when the choice changes
     const chosen = (): string => host.videoVoice() || (offer ? host.takenVoice() : null) || settings.voice;
     let selected = chosen();
-    const look = (v: Card, c: HTMLElement, mark: string): void => {
+    const look = (v: Card, c: HTMLElement, rest: string): void => {
       const current = v.id === selected;
-      const ring = current ? '0 0 0 2px #f1f1f1' : mark ? '0 0 0 1px #4e4' : 'none';
+      const ring = current ? '0 0 0 2px #f1f1f1' : rest;
       c.style.boxShadow = ring.replace(/^0/, 'inset 0');
       c.style.background = current ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.06)';
       (c.firstChild as HTMLElement).ariaPressed = String(current);
@@ -209,7 +267,7 @@ export class SettingsWindow {
     const select = (id: string): void => {
       if (selected === id) return;
       selected = id;
-      for (const [v, c, mark] of shown) look(v, c, mark);
+      for (const [v, c, rest] of shown) look(v, c, rest);
     };
     this.refreshVoice = () => select(chosen());
     const usual = (v: Card): void => {
@@ -225,24 +283,34 @@ export class SettingsWindow {
     };
     // an offered voice is taken for this video alone too
     const here = (v: Card): void => {
+      // of the ones to voice anew the gender is kept, to be suggested the next time
+      if (v.gender && offer?.anew?.some((a) => a.id === v.id)) {
+        settings.anewGender = v.gender;
+        host.store.save();
+      }
       if (v.id === (host.videoVoice() || host.takenVoice())) return;
       host.onVoicesChanged(true, v.id);
       select(v.id);
     };
-    const cards = (items: Card[], markOf = (v: Card) => voicedMark(voiced, v.id), take = usual): HTMLElement => grid(220, items.map((v) => {
+    // hint: words on a card that is suggested; it gets a thin ring, a voiced one a green one
+    const cards = (items: Card[], markOf = (v: Card) => voicedMark(voiced, v.id), take = usual,
+      hint: (v: Card) => string = () => ''): HTMLElement => grid(220, items.map((v) => {
       const mark = markOf(v);
+      const suggested = hint(v);
+      const rest = mark ? '0 0 0 1px #4e4' : suggested ? '0 0 0 1px #f1f1f1' : 'none';
       const name = v.model ? voiceLabel(v).split(' · ')[0]! : voiceLabel(v);
       const play = playBtn('Зразок голосу', () => this.previews.playClip(v.sample));
       // the name is a button, so the keyboard picks a voice too; the whole card takes the click as before
       const c = card('cursor:pointer',
         el('button', { type: 'button', textContent: name, title: name, style: 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;' +
           'white-space:nowrap;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer' }),
-        mark ? el('span', { textContent: mark.trim(), style: 'color:#8f8;font-size:13px' }) : '', play);
+        mark ? el('span', { textContent: mark.trim(), style: 'color:#8f8;font-size:13px' }) : '',
+        suggested ? el('span', { textContent: suggested, style: 'opacity:.7;font-size:13px;white-space:nowrap' }) : '', play);
       c.addEventListener('click', (e) => {
         if ((e.target as Element).closest('button') !== play) take(v); // ▶ only plays the sample
       });
-      shown.push([v, c, mark]);
-      look(v, c, mark);
+      shown.push([v, c, rest]);
+      look(v, c, rest);
       return c;
     }));
     if (offer) {
@@ -250,7 +318,8 @@ export class SettingsWindow {
       const refused = said(offer.anew_refused);
       return [note('Натисніть на голос, щоб слухати ним це відео; ▶ — зразок. Ваш голос у налаштуваннях не зміниться.'),
         ...(ready.length ? [heading('Готові для цього відео'), note('Грають одразу.'), cards(ready, () => ' ●', here)] : []),
-        ...(refused ? [note(capital(refused))] : anew.length ? [heading('Озвучити'), cards(anew, () => '', here)] : [])];
+        ...(refused ? [note(capital(refused))] : anew.length ? [heading('Озвучити'),
+          cards(anew, () => '', here, (v) => (v.gender && v.gender === settings.anewGender ? 'минулий вибір' : ''))] : [])];
     }
     const section = (title: string, items: Voice[]): HTMLElement[] => (items.length ? [heading(title), cards(items)] : []);
     const models = new Map<string, Voice[]>();
@@ -278,9 +347,7 @@ export class SettingsWindow {
     const r = await host.api.speakers(key);
     const label = (id: string): string => (list.find((v) => v.id === id) || { label: 'недоступний голос' }).label;
     const out: HTMLElement[] = [];
-    // the mode is not offered to a viewer with an offer: nothing to point them to
-    const where = hasOffer(about) ? '' : ' («Голоси мовців» на вкладці «Основні»)';
-    if (r.mode === 'one') out.push(note(`Відео озвучене одним голосом: мовці не розрізняються${where}.`));
+    if (r.mode === 'one') out.push(note('Відео озвучене одним голосом: мовці не розрізняються («Голоси мовців» на вкладці «Основні»).'));
     if (!r.speakers.length) out.push(note('Мовців ще не розпізнано.'));
     out.push(grid(300, r.speakers.map((sp, n) => {
       const sex = sp.gender === 'male' ? '♂' : sp.gender === 'female' ? '♀' : '?';

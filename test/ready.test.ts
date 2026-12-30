@@ -9,14 +9,14 @@ const voice = (id: string, label: string): Voice =>
 const VOICES = [voice('anna', 'Анна'), voice('borys', 'Борис'), voice('taras', 'Тарас')];
 
 /** A server whose video is voiced in these shares; asked: what was asked of it. */
-function server(shares: Record<string, number> | Error, ready?: { id: string; label: string; gender: null; sample: string }[]) {
+function server(shares: Record<string, number> | Error, offer: object = {}) {
   const asked: string[] = [];
   return {
     asked,
     async voiced(url: string) {
       asked.push('voiced ' + url);
       if (shares instanceof Error) throw shares;
-      return { video_key: 'k1', voices: shares, ...(ready ? { ready } : {}) };
+      return { video_key: 'k1', voices: shares, ...offer };
     },
     async voices() {
       asked.push('voices');
@@ -71,11 +71,17 @@ test('full audit 98 · a server slow to say what is ready is not waited for: the
   vi.useRealTimers();
 });
 
-test('a viewer without a node: the voices the server says the video is ready in are offered, by its names and samples', async () => {
-  const ready = [{ id: 'dub:1', label: 'Диктор', gender: null, sample: '/v1/audio/a.opus' }]; // not in the voice list
-  assert.deepEqual(await readyOffer(server({ 'dub:1': 1 }, ready), 'u', { voice: 'taras', mode: '' }, undefined),
-    { ready: [{ voice: 'dub:1', share: 1, label: 'Диктор', sample: '/v1/audio/a.opus' }], own: 'Тарас' });
-  const mine = server({ taras: 1 }, [{ id: 'taras', label: 'Тарас', gender: null, sample: '/v1/audio/t.opus' }, ...ready]);
+test('a viewer without a node: the ready voices by the server\'s names, voicing anew in the offered voices and not in their own', async () => {
+  const offered = (id: string, label: string) => ({ id, label, gender: null, sample: `/v1/audio/${id}.opus` });
+  const ready = [offered('dub:1', 'Диктор')]; // not in the voice list
+  const anew = [offered('male-anew', 'Чоловічий')];
+  const api = server({ 'dub:1': 1 }, { ready, anew });
+  assert.deepEqual(await readyOffer(api, 'u', { voice: 'taras', mode: '' }, undefined),
+    { ready: [{ voice: 'dub:1', share: 1, label: 'Диктор', sample: '/v1/audio/dub:1.opus' }], own: '', anew, refused: null });
+  assert.deepEqual(api.asked, ['voiced u']); // the server named them all
+  const refused = server({}, { ready, anew, anew_refused: 'Ліміт вичерпано' });
+  assert.deepEqual(await readyOffer(refused, 'u', { voice: 'taras', mode: '' }, undefined),
+    { ready: [{ voice: 'dub:1', share: 1, label: 'Диктор', sample: '/v1/audio/dub:1.opus' }], own: '', anew: [], refused: 'Ліміт вичерпано' });
+  const mine = server({ taras: 1 }, { ready: [offered('taras', 'Тарас'), ...ready] });
   assert.deepEqual(await readyOffer(mine, 'u', { voice: 'taras', mode: '' }, undefined), { ready: [], own: '' });
-  assert.deepEqual(mine.asked, ['voiced u']);
 });

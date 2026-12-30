@@ -37,6 +37,7 @@ export type SpeakerView = Schemas['SpeakerViewOut'];
 export type DeviceCode = Schemas['DeviceCodeOut'];
 
 const TIMEOUT_MS = 30000;
+const ABOUT_TIMEOUT_MS = 5000; // what is told of a video only adds to what is shown: not worth a longer wait
 const SAMPLE_TIMEOUT_MS = 125000; // the server makes a sample it does not have for up to 120 s
 /** The stretch of phrases one segments request asks for: long enough that a server restart (a minute or so) passes
  *  unheard on the audio already here (ahead of the refetch margin, scheduler.ts). */
@@ -111,11 +112,11 @@ export class ServerApi {
 
   /** What is ready for the video at this address, before it is opened: asking starts nothing on the server. */
   voiced(url: string): Promise<Voiced> {
-    return this.ask('GET', '/v1/voiced?url=' + encodeURIComponent(url), undefined, false);
+    return this.ask('GET', '/v1/voiced?url=' + encodeURIComponent(url), undefined, false, ABOUT_TIMEOUT_MS);
   }
 
   videoVoices(key: string): Promise<VideoVoices> {
-    return this.ask('GET', `/v1/videos/${encodeURIComponent(key)}/voices`, undefined, false);
+    return this.ask('GET', `/v1/videos/${encodeURIComponent(key)}/voices`, undefined, false, ABOUT_TIMEOUT_MS);
   }
 
   speakers(key: string): Promise<SpeakersView> {

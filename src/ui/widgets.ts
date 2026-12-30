@@ -12,13 +12,45 @@ export const grid = (min: number, items: Child[]): HTMLElement =>
 export const card = (style: string, ...kids: Child[]): HTMLElement => el('div', { style: 'display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;' +
   'background:rgba(255,255,255,.06);' + style }, ...kids);
 
-/** What the server says of the page's video: by its key while it is voiced, else by its address (asking starts
- *  nothing there). null: no video, or it was not told. */
-export function aboutVideo(host: Pick<UiHost, 'api' | 'site' | 'videoKey'>): Promise<VideoVoices | Voiced | null> {
+type About = VideoVoices | Voiced;
+type AboutHost = Pick<UiHost, 'api' | 'site' | 'store' | 'videoKey'>;
+
+// per page: what was last told of a video, and the asking that is under way (one for all who ask meanwhile)
+const told = new WeakMap<AboutHost, { of: string; answer: About }>();
+const asking = new WeakMap<AboutHost, { of: string; answer: Promise<About | null> }>();
+const videoOf = (host: AboutHost): string => `${host.store.current.token} ${host.site.getVideoUrl()}`;
+
+/** What the server last said of the page's video, to this connection; null: nothing yet. */
+export function knownAbout(host: AboutHost): About | null {
+  const last = told.get(host);
+  return last && last.of === videoOf(host) ? last.answer : null;
+}
+
+/** Asks what the server says of the page's video: by its key while it is voiced, else by its address (asking
+ *  starts nothing there). null: no video, or it was not told. */
+export function aboutVideo(host: AboutHost): Promise<About | null> {
+  const video = videoOf(host);
   const key = host.videoKey();
-  const url = key ? null : host.site.getVideoUrl();
+  const url = host.site.getVideoUrl();
+  const under = asking.get(host);
+  if (under?.of === `${video} ${key}`) return under.answer;
   const asked = key ? host.api.videoVoices(key) : url ? host.api.voiced(url) : null;
-  return asked ? asked.catch(() => null) : Promise.resolve(null);
+  if (!asked) return Promise.resolve(null);
+  const answer: Promise<About | null> = asked.then((a) => {
+    told.set(host, { of: video, answer: a });
+    return a;
+  }, () => null).finally(() => {
+    if (asking.get(host)?.answer === answer) asking.delete(host);
+  });
+  asking.set(host, { of: `${video} ${key}`, answer });
+  return answer;
+}
+
+/** Takes a part of a window away for a viewer it is not offered to. late: it has been seen already, so its place
+ *  is kept and nothing moves under a finger. */
+export function withhold(node: HTMLElement, late: boolean): void {
+  if (late) node.style.visibility = 'hidden';
+  else node.style.display = 'none';
 }
 
 /** Round ▶ button; shows «!» with the reason instead of failing silently (a sample may take seconds the first time). */

@@ -30,6 +30,8 @@ export interface Settings {
   /** Lead voice per gender when the speakers are told apart; '' = by the server's rule. */
   leadMale: string;
   leadFemale: string;
+  /** The gender last chosen to voice a video anew with (a viewer without a node): suggested the next time. */
+  anewGender: string;
   /** The diagnostic journal is also written to the browser's console as it grows. */
   debug: boolean;
 }
@@ -45,6 +47,7 @@ export const DEFAULTS: Settings = {
   mode: '',
   leadMale: '',
   leadFemale: '',
+  anewGender: '',
   debug: false,
 };
 

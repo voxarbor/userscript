@@ -167,9 +167,14 @@ function wire(adapter: SiteAdapter, platform: Platform & { reload(): Promise<voi
     journal.mark(`ready in other voices (${offer.ready.map((v) => v.voice).join(', ')}): the viewer is asked`);
     readyQuestion.ask(offer, (voice) => {
       if (adapter.getVideoUrl() !== url) return;
+      const gender = offer.anew?.find((v) => v.id === voice)?.gender;
+      if (gender) {
+        S.anewGender = gender;
+        store.save();
+      }
       take(url, voice);
       session.start(voice || null, true);
-    });
+    }, S.anewGender);
   }
 
   // SPA navigation (called by the adapter; watch() also stops a session whose video changed): drop all state.

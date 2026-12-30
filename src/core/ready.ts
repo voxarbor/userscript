@@ -1,5 +1,6 @@
 // A video that is ready in other voices: what to offer the viewer before it is voiced anew in their own.
-import type { ServerApi } from '../api/client';
+import { hasOffer, type OfferedVoice, type ServerApi } from '../api/client';
+import { capital, said } from './said';
 import type { Settings } from '../settings/store';
 import { readyVoices } from './scheduler';
 
@@ -11,10 +12,14 @@ export interface ReadyVoice {
   sample: string;
 }
 
-/** What to ask the viewer: the voices the video is ready in, and the name of the viewer's own voice. */
+/** What to ask the viewer: the voices the video is ready in, and the name of the viewer's own voice. A viewer
+ *  without a node is not offered their own (own: ''): anew has the voices the video can be voiced anew in, refused
+ *  why it cannot. */
 export interface ReadyOffer {
   ready: ReadyVoice[];
   own: string;
+  anew?: OfferedVoice[];
+  refused?: string | null;
 }
 
 const NOTHING: ReadyOffer = { ready: [], own: '' };
@@ -44,18 +49,22 @@ async function asked(
   if (kept !== undefined || !S.voice || S.mode === 'two' || S.mode === 'each') return NOTHING;
   try {
     const at = await api.voiced(url);
-    // whole: told to a viewer without a node, with names and samples; a dub among them is not in the voice list
-    const whole = at.ready ?? [];
-    const shared = whole.length ? [] : readyVoices(at.voices, S.voice);
-    if (whole.length ? whole.some((v) => v.id === S.voice) : !shared.length) return NOTHING;
+    // a viewer without a node: the server names the voices itself (a dub among them is not in the voice list)
+    if (hasOffer(at)) {
+      const whole = at.ready ?? [];
+      if (!whole.length || whole.some((v) => v.id === S.voice)) return NOTHING;
+      const why = said(at.anew_refused);
+      return { ready: whole.map(({ id, label, sample }) => ({ voice: id, share: 1, label, sample })), own: '',
+        anew: why ? [] : at.anew ?? [], refused: why && capital(why) };
+    }
+    const ready = readyVoices(at.voices, S.voice);
+    if (!ready.length) return NOTHING;
     const voices = new Map((await api.voices()).map((v) => [v.id, v]));
-    const ready = whole.length
-      ? whole.map(({ id, label, sample }) => ({ voice: id, share: 1, label, sample }))
-      : shared.flatMap(({ voice, share }) => {
-        const v = voices.get(voice);
-        return v ? [{ voice, share, label: v.label, sample: v.sample }] : []; // a voice the server no longer has
-      });
-    return { ready, own: voices.get(S.voice)?.label ?? 'мій голос' };
+    const named = ready.flatMap(({ voice, share }) => {
+      const v = voices.get(voice);
+      return v ? [{ voice, share, label: v.label, sample: v.sample }] : []; // a voice the server no longer has
+    });
+    return { ready: named, own: voices.get(S.voice)?.label ?? 'мій голос' };
   } catch {
     return NOTHING;
   }

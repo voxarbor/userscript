@@ -227,6 +227,7 @@ test('a viewer without a node: the two groups, a ready voice taken mid-video for
   await expect.poll(o.state).toBe('100%');
   await o.page.locator('[data-vot] button').first().click({ button: 'right' });
   await expect(o.page.getByText('Голоси мовців')).toBeHidden();
+  await expect(o.page.getByRole('button', { name: 'Мовці', exact: true })).toBeHidden();
   await o.page.getByRole('button', { name: 'Голоси', exact: true }).click();
   await expect(o.page.getByText('Готові для цього відео')).toBeVisible();
   await expect(o.page.getByText('Озвучити', { exact: true })).toBeVisible();
@@ -239,4 +240,18 @@ test('a viewer without a node: the two groups, a ready voice taken mid-video for
   await expect(anna).toHaveAttribute('aria-pressed', 'true');
   const kept = await o.page.evaluate(() => JSON.parse(localStorage.getItem('vx-gm:preferences') || '{}').voice);
   expect(kept || '').toBe('');
+});
+
+test('a viewer without a node with a voice of their own: the question offers the ready voices and the ones to voice anew', async ({ context, open, server }) => {
+  await context.addInitScript(() => localStorage.setItem('vx-gm:preferences', JSON.stringify({ voice: 'Speaker_53' })));
+  const offered = (id: string, label: string) => ({ id, label, gender: 'male', sample: `/v1/voices/${id}/sample.opus` });
+  server.offer = { ready: [offered('anna', 'Анна')], anew: [offered('male-anew', 'Чоловічий')] };
+  const o = await open('manual');
+  await o.main();
+  const dialog = o.page.getByRole('dialog', { name: 'Уже озвучено цими голосами:' });
+  await expect(dialog.getByRole('button', { name: 'Чоловічий', exact: true })).toBeInViewport();
+  await expect(dialog.getByText('Озвучити новим')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Чоловічий', exact: true }).click();
+  const opened = await called(o, () => server.made(/^POST \/v1\/videos$/), 'the video is opened');
+  expect(opened.body).toMatchObject({ voice: 'male-anew', mode: 'one', switch: true });
 });

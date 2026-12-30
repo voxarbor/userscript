@@ -156,3 +156,11 @@ test('full audit 100 · a sample the server may be making waits as long as the s
   await api.bytes('/v1/voices/anna/sample.opus', true);
   assert.deepEqual(sent.map((r) => r.timeout), [30000, 125000]); // the server gives a cold sample 120 s (v1.py SAMPLE_TIMEOUT)
 });
+
+test('what is told of a video is waited for five seconds', async () => {
+  const { sent, send } = fake(() => ({ responseText: '{}' }));
+  const api = new ServerApi(send, () => where);
+  await api.voiced('u');
+  await api.videoVoices('k');
+  assert.deepEqual(sent.map((r) => r.timeout), [5000, 5000]);
+});

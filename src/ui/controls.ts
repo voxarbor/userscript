@@ -1,11 +1,11 @@
 // The video's settings as controls: the two volumes, the voice, ducking, waiting and the speakers' voices.
-import { hasOffer, type Voice } from '../api/client';
+import { hasOffer, type Offer, type Voice } from '../api/client';
 import type { Settings } from '../settings/store';
 import { el } from './dom';
 import { voiceLabel } from './format';
 import type { UiHost } from './host';
 import { FIELD_CSS } from './styles';
-import { aboutVideo } from './widgets';
+import { aboutVideo, knownAbout, withhold } from './widgets';
 
 // how the speakers of a video are voiced (settings.mode), as the quick settings offer it
 const MODES: [Settings['mode'], string][] = [['', 'як на сервері'], ['one', 'один голос'], ['two', 'два голоси (Ч/Ж)'], ['each', 'кожен мовець свій']];
@@ -49,10 +49,14 @@ export function videoControls(host: UiHost, voices: (has?: string) => Promise<Vo
   // The voice is chosen on the «Голоси» tab (cards with samples); here only its name, which opens that tab.
   const voice = voiceRow(openVoices);
   // a viewer the server offers voices of this video's own (no node) hears it in one voice, the one taken for it
-  let offered = false;
-  const current = () => host.videoVoice() || (offered ? host.takenVoice() : null) || settings.voice;
+  const known = knownAbout(host);
+  let offer: Offer | null = hasOffer(known) ? known : null;
+  const current = () => host.videoVoice() || (offer ? host.takenVoice() : null) || settings.voice;
   const refresh = (): void => {
     const shown = current();
+    // an offered voice is named as the offer names it: one to voice anew is not in the voice list
+    const theirs = [...(offer?.ready ?? []), ...(offer?.anew ?? [])].find((v) => v.id === shown);
+    if (theirs) return voice.name(theirs.label);
     voice.name(shown ? '…' : 'типовий голос сервера');
     if (shown) voices(shown).then((list) => {
       if (shown !== current()) return;
@@ -85,10 +89,11 @@ export function videoControls(host: UiHost, voices: (has?: string) => Promise<Vo
     host.onVoicesChanged();
   });
   const speakers = el('label', { style: 'display:block;margin-top:6px' }, 'Голоси мовців', modes);
+  if (offer) withhold(speakers, false);
   void aboutVideo(host).then((about) => {
-    if (!hasOffer(about)) return;
-    offered = true;
-    speakers.style.display = 'none';
+    if (!about || !hasOffer(about)) return;
+    if (!offer) withhold(speakers, true);
+    offer = about;
     refresh();
   });
   return [slider('origVolume', 'Оригінал'), slider('voiceVolume', 'Озвучка'), voice.row,
