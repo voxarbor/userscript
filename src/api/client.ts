@@ -16,18 +16,17 @@ export type Segment = Schemas['SegmentOut'];
 export type Voice = Schemas['VoiceOut'];
 /** A voice offered for one video: one the whole video is voiced in, or one it can be voiced in anew. */
 export type OfferedVoice = Schemas['ReadyOut'];
-/** What a viewer without a node of their own is told of a video besides; absent or empty for everybody else.
- *  anew and anew_refused (why it cannot be voiced anew) come with a later server: typed by hand until the
- *  published API has them. */
+/** What a viewer without a node of their own is told of a video besides; absent or empty for everybody else
+ *  and from an older server. anew_refused: why it cannot be voiced anew. */
 export interface Offer {
   ready?: OfferedVoice[];
   anew?: OfferedVoice[];
   anew_refused?: string | null;
 }
 /** How many phrases of a video each voice has voiced. */
-export type VideoVoices = Omit<Schemas['VideoVoicesOut'], 'ready'> & Offer;
+export type VideoVoices = Omit<Schemas['VideoVoicesOut'], keyof Offer> & Offer;
 /** The voices a video has audio in already, each with the share of the video's phrases voiced in it. */
-export type Voiced = Omit<Schemas['VoicedOut'], 'ready'> & Offer;
+export type Voiced = Omit<Schemas['VoicedOut'], keyof Offer> & Offer;
 
 /** The server offers this viewer voices of the video's own, in place of the usual list. */
 export const hasOffer = (o: Offer | null): boolean => !!(o?.ready?.length || o?.anew?.length || o?.anew_refused);

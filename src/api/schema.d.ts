@@ -140,7 +140,8 @@ export interface paths {
         /**
          * Get Video Voices
          * @description How many of the video's translated phrases have audio, per voice that has any (not another's own voice); for
-         *     a viewer without a node of their own only the voices all of them have (ready).
+         *     a viewer without a node of their own only the voices all of them have (ready), and the ones it may be voiced in
+         *     for them (anew).
          */
         get: operations["get_video_voices_v1_videos__key__voices_get"];
         put?: never;
@@ -162,7 +163,8 @@ export interface paths {
          * Get Voiced
          * @description Which voices the video at this address is voiced in already, and how much of it: the script offers a ready
          *     one before it asks for the video in the viewer's own voice. Nothing is created or started. For a viewer without
-         *     a node of their own: only whole ones, which they can pick at once (ready).
+         *     a node of their own: only whole ones, which they can pick at once (ready), and the ones it may be voiced in for
+         *     them (anew).
          */
         get: operations["get_voiced_v1_voiced_get"];
         put?: never;
@@ -204,7 +206,8 @@ export interface paths {
         };
         /**
          * Voice Sample
-         * @description The fixed phrase in this voice, synthesized once like any phrase (same audio store, LRU and hash).
+         * @description The fixed phrase in this voice, synthesized once like any phrase (same audio store, LRU and hash). A script that
+         *     is not connected gets it only in the voices a free viewer may have a video voiced in.
          */
         get: operations["voice_sample_v1_voices__vid__sample_opus_get"];
         put?: never;
@@ -219,6 +222,20 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AnewOut
+         * @description A voice the video may be voiced in for this viewing: for a viewer without a node of their own.
+         */
+        AnewOut: {
+            /** Gender */
+            gender: string;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Sample */
+            sample: string;
+        };
         /**
          * CaptionTrackIn
          * @description A caption track the page lists (the player's captionTracks), whether or not its text was taken.
@@ -565,6 +582,16 @@ export interface components {
         /** VideoVoicesOut */
         VideoVoicesOut: {
             /**
+             * Anew
+             * @default []
+             */
+            anew: components["schemas"]["AnewOut"][];
+            /**
+             * Anew Refused
+             * @description Why the video cannot be voiced anew for the viewer (Ukrainian, plain text); null: it can, or is ready.
+             */
+            anew_refused?: string | null;
+            /**
              * Ready
              * @default []
              */
@@ -597,6 +624,16 @@ export interface components {
         };
         /** VoicedOut */
         VoicedOut: {
+            /**
+             * Anew
+             * @default []
+             */
+            anew: components["schemas"]["AnewOut"][];
+            /**
+             * Anew Refused
+             * @description Why the video cannot be voiced anew for the viewer (Ukrainian, plain text); null: it can, or is ready.
+             */
+            anew_refused?: string | null;
             /**
              * Ready
              * @default []

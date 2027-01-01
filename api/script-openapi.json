@@ -1,6 +1,35 @@
 {
  "components": {
   "schemas": {
+   "AnewOut": {
+    "description": "A voice the video may be voiced in for this viewing: for a viewer without a node of their own.",
+    "properties": {
+     "gender": {
+      "title": "Gender",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "sample": {
+      "title": "Sample",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "gender",
+     "sample"
+    ],
+    "title": "AnewOut",
+    "type": "object"
+   },
    "CaptionTrackIn": {
     "description": "A caption track the page lists (the player's captionTracks), whether or not its text was taken.",
     "properties": {
@@ -1228,6 +1257,27 @@
    },
    "VideoVoicesOut": {
     "properties": {
+     "anew": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/AnewOut"
+      },
+      "title": "Anew",
+      "type": "array"
+     },
+     "anew_refused": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Why the video cannot be voiced anew for the viewer (Ukrainian, plain text); null: it can, or is ready.",
+      "title": "Anew Refused"
+     },
      "ready": {
       "default": [],
       "items": {
@@ -1318,6 +1368,27 @@
    },
    "VoicedOut": {
     "properties": {
+     "anew": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/AnewOut"
+      },
+      "title": "Anew",
+      "type": "array"
+     },
+     "anew_refused": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Why the video cannot be voiced anew for the viewer (Ukrainian, plain text); null: it can, or is ready.",
+      "title": "Anew Refused"
+     },
      "ready": {
       "default": [],
       "items": {
@@ -1972,7 +2043,7 @@
   },
   "/v1/videos/{key}/voices": {
    "get": {
-    "description": "How many of the video's translated phrases have audio, per voice that has any (not another's own voice); for\na viewer without a node of their own only the voices all of them have (ready).",
+    "description": "How many of the video's translated phrases have audio, per voice that has any (not another's own voice); for\na viewer without a node of their own only the voices all of them have (ready), and the ones it may be voiced in\nfor them (anew).",
     "operationId": "get_video_voices_v1_videos__key__voices_get",
     "parameters": [
      {
@@ -2022,7 +2093,7 @@
   },
   "/v1/voiced": {
    "get": {
-    "description": "Which voices the video at this address is voiced in already, and how much of it: the script offers a ready\none before it asks for the video in the viewer's own voice. Nothing is created or started. For a viewer without\na node of their own: only whole ones, which they can pick at once (ready).",
+    "description": "Which voices the video at this address is voiced in already, and how much of it: the script offers a ready\none before it asks for the video in the viewer's own voice. Nothing is created or started. For a viewer without\na node of their own: only whole ones, which they can pick at once (ready), and the ones it may be voiced in for\nthem (anew).",
     "operationId": "get_voiced_v1_voiced_get",
     "parameters": [
      {
@@ -2117,7 +2188,7 @@
   },
   "/v1/voices/{vid}/sample.opus": {
    "get": {
-    "description": "The fixed phrase in this voice, synthesized once like any phrase (same audio store, LRU and hash).",
+    "description": "The fixed phrase in this voice, synthesized once like any phrase (same audio store, LRU and hash). A script that\nis not connected gets it only in the voices a free viewer may have a video voiced in.",
     "operationId": "voice_sample_v1_voices__vid__sample_opus_get",
     "parameters": [
      {
